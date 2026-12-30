@@ -1,0 +1,11 @@
+Lagu toko (lagu.m4a)
+
+Lagunya karangan asli untuk toko ini, dan boleh dipakai bebas di situs maupun di toko.
+
+Bunyi alat musiknya berasal dari MuseScore_General SoundFont versi 0.2, berlisensi MIT:
+
+FluidR3 (original version) by Frank Wen Copyright (c) 2000-02
+Mono conversion (FluidR3Mono) by Michael Cowgill Copyright (c) 2014-17
+Adaptation for MuseScore_General.sf2 by S. Christian Collins Copyright (c) 2018-19
+Temple Blocks instrument provided by Ethan Winer Copyright (c) 2002
+Drumline Cymbals provided by Michael Schorsch Copyright (c) 2016
