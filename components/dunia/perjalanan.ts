@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { useKeranjang } from "@/lib/keranjang";
 import type { SlugModel } from "@/lib/model";
-import type { NamaRoti } from "./aset";
+import type { NamaRoti } from "./berkas";
 import { denting, mendarat } from "./suara";
 
 /**
@@ -90,6 +90,9 @@ export function sedangDiisi(slug: SlugModel, kini: number): boolean {
   return p?.slug === slug && kini < p.berangkat - 160;
 }
 
+/** Nama model sebuah produk, kebalikan dari slugRoti(). */
+export const jenisRoti = (slug: SlugModel): NamaRoti => (slug === "brownies" ? "brownies-bola" : slug);
+
 /** Mulai satu perjalanan. Kalau keranjang sebelumnya belum berangkat, rotinya ikut masuk ke sana. */
 export function masukKeranjang(slug: SlugModel, jumlah: number) {
   const kini = performance.now();
@@ -102,7 +105,7 @@ export function masukKeranjang(slug: SlugModel, jumlah: number) {
   const ini = p;
 
   for (let i = 0; i < jumlah && ini.roti.length < MUAT; i++) {
-    const nama = slug === "croissant" ? slug : ini.roti.length % 2 ? "brownies-panjang" : "brownies-bola";
+    const nama = jenisRoti(slug);
     const lepas = Math.max(kini, (ini.roti.at(-1)?.lepas ?? 0) + BABAK.jeda);
     ini.roti.push({ nama, lepas });
     mendarat((lepas + BABAK.terbang - kini) / 1000);

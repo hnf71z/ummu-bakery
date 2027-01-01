@@ -67,7 +67,7 @@ export function EtalaseMenu({ produk, letak }: Props) {
               key={p.slug}
               ref={tempel(p.slug)}
               style={letak[p.slug]}
-              className={`titik-foto transition-opacity duration-300 tertata:pointer-events-none tertata:fixed tertata:top-0 tertata:left-0 tertata:[translate:calc(var(--x)-50%)_calc(var(--y)-50%)] tertata:animate-[berganti_400ms] ${diEtalase ? "" : "dunia:opacity-0"}`}
+              className={`titik-foto transition-opacity duration-300 tertata:pointer-events-none tertata:fixed tertata:top-0 tertata:left-0 tertata:[translate:clamp(0.5rem,calc(var(--x)-50%),calc(100vw-100%-0.5rem))_calc(var(--y)-var(--naik))] tertata:[--naik:50%] pendek:tertata:[--naik:30%] tertata:animate-[berganti_400ms] ${diEtalase ? "" : "dunia:opacity-0"}`}
             >
               <KartuRoti produk={p} {...penunjuk(p.slug)} />
             </li>
@@ -125,7 +125,7 @@ function KartuRoti({ produk: p, ...sisanya }: KartuProps) {
     <Link
       href={`/produk/${p.slug}`}
       prefetch
-      className="pointer-events-auto plat group flex flex-col items-center gap-x-4 gap-y-1 px-5 pt-3 pb-4 transition-transform hover:bg-enamel-200 active:translate-y-px tertata:w-max tertata:flex-row tertata:px-4 tertata:py-2.5"
+      className="pointer-events-auto plat group flex flex-col items-center gap-x-4 gap-y-1 px-5 pt-3 pb-4 transition-transform hover:bg-enamel-200 active:translate-y-px tertata:w-max tertata:gap-y-0.5 tertata:px-3 tertata:pt-2 tertata:pb-1.5 pendek:tertata:gap-y-0 pendek:tertata:text-sm pendek:tertata:leading-tight luas:tertata:flex-row luas:tertata:px-4 luas:tertata:py-2.5"
       {...sisanya}
     >
       {p.foto_url && (
@@ -138,7 +138,9 @@ function KartuRoti({ produk: p, ...sisanya }: KartuProps) {
           className="hidden aspect-[7/5] w-full max-w-72 object-contain noscript:block"
         />
       )}
-      <span className="font-judul text-xl leading-none text-pandan-800">{p.nama}</span>
+      <span className="font-judul text-xl leading-none text-pandan-800 tertata:text-base tertata:leading-none pendek:tertata:text-sm pendek:tertata:leading-none luas:tertata:text-xl luas:tertata:leading-none">
+        {p.nama}
+      </span>
       <Harga produk={p} />
     </Link>
   );

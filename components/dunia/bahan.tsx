@@ -1,6 +1,6 @@
 import { createContext, use, useEffect, useMemo, type ReactNode } from "react";
 import { MeshStandardMaterial } from "three";
-import { bahanRoti, type Aset } from "./aset";
+import { semuaBahanRoti, type Aset } from "./aset";
 import { blirik, keramik, plester } from "./tekstur";
 
 function buatBahan({ warna }: Aset) {
@@ -17,8 +17,9 @@ function buatBahan({ warna }: Aset) {
     gelap: new MeshStandardMaterial({ color: "#0a1612", roughness: 0.12, metalness: 0 }),
     /** Cat kayu hijau untuk pintu dan jendela depan. */
     cat: new MeshStandardMaterial({ color: "#1d6a53", roughness: 0.5 }),
+    /** Kaca. Warnanya hitam karena kaca tidak punya warna sendiri: warna terang ikut menyala kena lampu dan memucatkan roti di baliknya. */
     bening: new MeshStandardMaterial({
-      color: "#eafff4",
+      color: "#000000",
       roughness: 0.04,
       metalness: 0,
       transparent: true,
@@ -36,11 +37,7 @@ function buatBahan({ warna }: Aset) {
      * Bahan roti dinamai seperti modelnya. Pasang hanya di InstancedMesh, juga kalau rotinya cuma satu. Mesh biasa
      * memerlukan shader lain, dan bahan yang bolak-balik berganti shader di tiap gambar itu lambat.
      */
-    croissant: bahanRoti("croissant", warna.croissant),
-    "brownies-bola": bahanRoti("brownies-bola", warna["brownies-bola"]),
-    "brownies-panjang": bahanRoti("brownies-panjang", warna["brownies-panjang"]),
-    /** Bola cokelat di atas brownies. */
-    bola: bahanRoti("brownies-bola", warna["brownies-bola"], true),
+    ...semuaBahanRoti(warna),
   };
 }
 

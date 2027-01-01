@@ -10,9 +10,13 @@ export function Pengaturan() {
   const kemajuan = useAdegan((s) => s.kemajuan);
   const suara = useAdegan((s) => s.suara);
   const diPintu = useAdegan((s) => s.stasiun === "pintu");
+  /** Di etalase, pojok kiri bawah dipakai label harga. Kabar yang lebar pindah ke bawah nama toko. */
+  const diAtas = useAdegan((s) => s.stasiun === "etalase" && s.status !== "siap");
 
   return (
-    <div className="pointer-events-auto fixed top-[calc(var(--tinggi-kepala)+0.25rem)] left-3 lebar:top-auto lebar:bottom-5 lebar:left-6">
+    <div
+      className={`pointer-events-auto fixed top-[calc(var(--tinggi-kepala)+0.25rem)] left-3 lebar:left-6 ${diAtas ? "" : "lebar:top-auto lebar:bottom-5"}`}
+    >
       {status === "siap" && (
         <button
           type="button"
@@ -46,11 +50,11 @@ export function Pengaturan() {
       )}
       {status === "memuat" && !diPintu && (
         <p className="plat px-4 py-2.5 text-sm font-semibold tabular-nums">
-          <span className="sr-only lebar:not-sr-only">Menyiapkan toko </span>3D {Math.round(kemajuan * 100)}%
+          <span className="sr-only lebar:not-sr-only pendek:sr-only">Menyiapkan toko </span>3D {Math.round(kemajuan * 100)}%
         </p>
       )}
       {status === "gagal" && (
-        <p className="plat hidden max-w-72 px-4 py-3 text-sm lebar:block">
+        <p className={`plat hidden max-w-[min(18rem,30vw)] px-4 py-3 text-sm lebar:block ${diAtas ? "pendek:hidden" : ""}`}>
           Toko 3D tidak bisa dibuka di perangkat ini. Semua roti tetap bisa dipesan.
         </p>
       )}

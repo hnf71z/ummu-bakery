@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Masuk" };
 
 export default function HalamanMasuk() {
   return (
-    <Pintu judul="Masuk ke dashboard">
+    <Pintu judul="Masuk ke dashboard" keterangan={pakaiSupabase ? "Khusus pengelola toko." : undefined}>
       {pakaiSupabase ? (
         <FormMasuk />
       ) : (
@@ -19,7 +19,7 @@ export default function HalamanMasuk() {
             Supabase.
           </p>
           {modeLokal && (
-            <Link href="/admin" className={buttonVariants({ size: "isian", className: "w-full" })}>
+            <Link href="/admin" className={buttonVariants({ variant: "cta", size: "pintu", className: "w-full" })}>
               Buka dashboard percobaan
             </Link>
           )}

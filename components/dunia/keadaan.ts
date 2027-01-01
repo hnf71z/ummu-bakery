@@ -1,6 +1,6 @@
 import type { RefCallback } from "react";
 import { create } from "zustand";
-import type { SlugModel } from "@/lib/model";
+import { slugModel, type SlugModel } from "@/lib/model";
 import type { Stasiun } from "./tata";
 
 export type { SlugModel };
@@ -41,7 +41,7 @@ export const laju = {
   /** Daun pintu: 0 tertutup, 1 terbuka. */
   pintu: 0,
   /** Putaran tambahan dari geseran atau tombol, dalam radian. */
-  putar: { croissant: 0, brownies: 0 } as Record<SlugModel, number>,
+  putar: Object.fromEntries(slugModel.map((slug) => [slug, 0])) as Record<SlugModel, number>,
   /** Bagian layar yang tidak tertutup panel, dalam piksel. Diisi Jendela, dan kosong kalau halamannya tanpa panel. */
   jendela: null as { kiri: number; kanan: number; atas: number; bawah: number } | null,
 };

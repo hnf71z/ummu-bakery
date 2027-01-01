@@ -1,8 +1,8 @@
 import {
+  BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
-  Float32BufferAttribute,
   LatheGeometry,
   Matrix4,
   Path,
@@ -31,33 +31,32 @@ export function taruh(geo: BufferGeometry, [x = 0, y = 0, z = 0]: Titik, [rx = 0
  */
 export function gabung(bagian: BufferGeometry[]): BufferGeometry {
   const rata = bagian.map((g) => {
-    const lepas = g.index ? g.toNonIndexed() : g.clone();
+    const lepas = g.index ? g.toNonIndexed() : g;
     for (const nama of Object.keys(lepas.attributes)) {
       if (nama !== "position" && nama !== "normal") lepas.deleteAttribute(nama);
     }
-    g.dispose();
     return lepas;
   });
-  const hasil = mergeGeometries(rata);
-  rata.forEach((g) => g.dispose());
-  return petakanUv(hasil);
+  return petakanUv(mergeGeometries(rata));
 }
 
+/** Tiap segitiga diproyeksikan ke bidang yang paling sejajar dengannya: lantai, dinding samping, atau dinding depan. */
 function petakanUv(geo: BufferGeometry): BufferGeometry {
-  const p = geo.getAttribute("position");
-  const uv = new Float32Array(p.count * 2);
-  const [a, b, c, n] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
-  for (let i = 0; i < p.count; i += 3) {
-    a.fromBufferAttribute(p, i);
-    b.fromBufferAttribute(p, i + 1);
-    c.fromBufferAttribute(p, i + 2);
-    n.subVectors(c, b).cross(b.clone().sub(a)).set(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z));
-    [a, b, c].forEach((v, k) => {
-      const [s, t] = n.y >= n.x && n.y >= n.z ? [v.x, v.z] : n.x >= n.z ? [v.z, v.y] : [v.x, v.y];
-      uv.set([s, t], (i + k) * 2);
-    });
+  const p = geo.getAttribute("position").array;
+  const uv = new Float32Array((p.length / 3) * 2);
+  for (let i = 0, j = 0; i < p.length; i += 9) {
+    const [ax, ay, az] = [p[i + 3] - p[i], p[i + 4] - p[i + 1], p[i + 5] - p[i + 2]];
+    const [bx, by, bz] = [p[i + 6] - p[i + 3], p[i + 7] - p[i + 4], p[i + 8] - p[i + 5]];
+    const [nx, ny, nz] = [Math.abs(ay * bz - az * by), Math.abs(az * bx - ax * bz), Math.abs(ax * by - ay * bx)];
+    const datar = ny >= nx && ny >= nz;
+    const s = !datar && nx >= nz ? 2 : 0;
+    const t = datar ? 2 : 1;
+    for (let k = i; k < i + 9; k += 3) {
+      uv[j++] = p[k + s];
+      uv[j++] = p[k + t];
+    }
   }
-  geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geo.setAttribute("uv", new BufferAttribute(uv, 2));
   return geo;
 }
 
@@ -75,9 +74,28 @@ export function duaSisi(depan: BufferGeometry): BufferGeometry {
   return hasil;
 }
 
-/** Kotak bersudut bulat. Sudut sampai 12 mm cukup dua potong, selisihnya kurang dari satu piksel di layar. */
-export function kotak(l: number, t: number, d: number, r = 0.02, segmen = r > 0.012 ? 2 : 1): BufferGeometry {
-  return new RoundedBoxGeometry(l, t, d, segmen, Math.min(r, l / 2, t / 2, d / 2));
+/** Kotak bersudut bulat. Sudut sampai 12 mm cukup satu ruas, selisihnya kurang dari satu piksel di layar. */
+const ruas = (r: number) => (r > 0.012 ? 2 : 1);
+
+/** Kotak bersudut bulat yang tiap mukanya memuat satu gambar penuh, misalnya papan nama. */
+export function kotakGambar(l: number, t: number, d: number, r: number): BufferGeometry {
+  return new RoundedBoxGeometry(l, t, d, ruas(r), r);
+}
+
+/** Letak sudut dan arah permukaan tiap titik. Sama untuk semua ukuran, jadi cukup dihitung sekali. */
+const cetakan = new Map<number, BufferGeometry>();
+
+/** Seperti kotakGambar, tetapi tanpa UV. Tokonya tersusun dari seratus lebih kotak, jadi yang ini harus ringan. */
+export function kotak(l: number, t: number, d: number, r = 0.02): BufferGeometry {
+  let c = cetakan.get(ruas(r));
+  if (!c) cetakan.set(ruas(r), (c = new RoundedBoxGeometry(2, 2, 2, ruas(r), 0)));
+  const { position: sudut, normal } = c.attributes;
+  const bulat = Math.min(r, l / 2, t / 2, d / 2);
+  const inti = [l / 2 - bulat, t / 2 - bulat, d / 2 - bulat];
+  const letak = new Float32Array(sudut.array.length);
+  for (let i = 0; i < letak.length; i++) letak[i] = sudut.array[i] * inti[i % 3] + normal.array[i] * bulat;
+  const geo = new BufferGeometry().setAttribute("position", new BufferAttribute(letak, 3));
+  return geo.setAttribute("normal", new BufferAttribute(normal.array.slice(), 3));
 }
 
 /** Jalur persegi bersudut bulat, berpusat di (x, y). */

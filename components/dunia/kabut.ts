@@ -37,6 +37,9 @@ uniform float waktu;
 uniform float urutan;
 uniform int jumlahLangkah;
 
+/** Kerapatan gumpalan udara di tiap arah. */
+const vec3 GUMPAL = vec3(2.3, 2.9, 1.7);
+
 float derau(vec2 p) {
   return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
@@ -75,13 +78,20 @@ void main() {
     float langkah = (akhir - awal) / float(jumlahLangkah);
     // Pola derau bergeser tiap frame, jadi mata melihatnya sebagai kabut halus, bukan bintik tetap.
     float t = awal + langkah * derau(gl_FragCoord.xy + 5.588238 * urutan);
+    // Letak di gambar roster, letak di gumpalan, dan redupnya berubah tetap di tiap langkah, jadi cukup ditambahkan.
+    vec3 s = a.xyw + b.xyw * t;
+    vec3 majuS = b.xyw * langkah;
+    vec3 g = (mata + arah * t) * GUMPAL + waktu * vec3(0.21, -0.13, 0.17);
+    vec3 majuG = arah * langkah * GUMPAL;
+    float redup = exp(-t * 0.13);
+    float susut = exp(-langkah * 0.13);
     for (int i = 0; i < jumlahLangkah; i++) {
-      vec3 p = mata + arah * t;
-      vec4 s = keMatahari * vec4(p, 1.0);
-      float terang = textureLod(roster, s.xy / s.w, KABURNYA).r;
-      float gumpal = 0.72 + 0.28 * sin(p.x * 2.3 + waktu * 0.21) * sin(p.y * 2.9 - waktu * 0.13) * sin(p.z * 1.7 + waktu * 0.17);
-      sinar += terang * gumpal * exp(-t * 0.13);
-      t += langkah;
+      float terang = textureLod(roster, s.xy / s.z, KABURNYA).r;
+      vec3 gelombang = sin(g);
+      sinar += terang * (0.72 + 0.28 * gelombang.x * gelombang.y * gelombang.z) * redup;
+      s += majuS;
+      g += majuG;
+      redup *= susut;
     }
     sinar *= langkah;
   }
@@ -129,7 +139,8 @@ void mainImage(const in vec4 masuk, const in vec2 uv, const in float depth, out 
 
   float hadap = dot(arah, arahMatahari);
   // Fase Henyey-Greenstein: berkas lebih terang saat kamera menghadap ke arah datangnya cahaya.
-  float fase = 0.75 / pow(1.25 - hadap, 1.5) + 0.3;
+  // Ke arah lain hampir tidak ada, supaya roti yang gelap di etalase tidak tertutup selubung pucat.
+  float fase = 0.75 / pow(1.25 - hadap, 1.5);
   float tebal = 1.0 - exp(-jarak * pekat);
   vec3 udara = mix(warnaTeduh, warnaTerang, smoothstep(-0.25, 0.95, hadap));
   keluar = vec4((mix(masuk.rgb, udara, tebal) + warnaSinar * sinar * fase) * putih, masuk.a);

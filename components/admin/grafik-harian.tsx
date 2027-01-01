@@ -7,18 +7,12 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { ChartContainer, ChartTooltip, ChartTooltipBox } from "@/components/ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { rupiah } from "@/lib/format";
+import { ringkas, rupiah } from "@/lib/format";
 import { isiTeks } from "@/lib/isi-nota";
 import { jumlahKolom, type Ringkas } from "@/lib/pendapatan";
 import { angkaTanggal, namaHari, tanggalBulan } from "@/lib/tanggal";
 
 type Hari = Ringkas & { tanggal: string };
-
-/** 200000 menjadi "200 rb", 1500000 menjadi "1,5 jt". */
-function ringkas(n: number) {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 2 })}\u00a0jt`;
-  return n === 0 ? "0" : `${(n / 1000).toLocaleString("id-ID")}\u00a0rb`;
-}
 
 /** Garis bantu di angka bulat, tiga sampai lima garis di atas nol. */
 function skala(puncak: number): number[] {

@@ -6,8 +6,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(toko.url),
-  title: { default: `${toko.nama}: croissant dan brownies`, template: `%s | ${toko.nama}` },
-  description: `Masuk ke toko ${toko.nama}, pilih croissant atau brownies di etalase, lalu pesan lewat WhatsApp.`,
+  title: { default: `${toko.nama}: croissant, brownies, bun, dan cookie`, template: `%s | ${toko.nama}` },
+  description: `Masuk ke toko ${toko.nama}, pilih croissant, brownies, bun, atau cookie di etalase, lalu pesan lewat WhatsApp.`,
   openGraph: { type: "website", locale: "id_ID", siteName: toko.nama },
 };
 

@@ -1,7 +1,7 @@
 import { SkinnedMesh, type Object3D, type Scene } from "three";
 
 /** Geseran terkecil yang dihitung, dalam meter. Satu titik peta bayangan lebarnya 3 sampai 6 milimeter. */
-const GESERAN = 0.0015;
+const GESERAN = 0.0025;
 /** Jarak titik uji dari pusat benda, dalam satuan benda itu sendiri, supaya putaran juga terasa. */
 const LENGAN = 0.3;
 
@@ -20,9 +20,15 @@ function catat(daftar: number[], { id, matrixWorld: { elements: e } }: Object3D)
 export class PenjagaBayangan {
   private lama: number[] = [];
   private kini: number[] = [];
+  private baruSaja = false;
 
   /** True kalau ada yang muncul, hilang, atau bergeser sejak terakhir kali true. Matriks dunia harus sudah dihitung. */
   berubah(adegan: Scene): boolean {
+    // Paling sering di tiap gambar kedua. Bayangan yang terlambat satu gambar tidak terlihat.
+    if (this.baruSaja) {
+      this.baruSaja = false;
+      return false;
+    }
     const { lama, kini } = this;
     kini.length = 0;
     adegan.traverseVisible((o) => {
@@ -32,6 +38,7 @@ export class PenjagaBayangan {
     });
     if (kini.length === lama.length && kini.every((n, i) => Math.abs(n - lama[i]) < GESERAN)) return false;
     [this.lama, this.kini] = [kini, lama];
+    this.baruSaja = true;
     return true;
   }
 }

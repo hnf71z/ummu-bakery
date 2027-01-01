@@ -1,4 +1,5 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
+import { ambil } from "./berkas";
 import { KARPET, KEPING } from "./tata";
 
 /** Acak dengan benih, supaya bintik dan debu selalu sama di setiap kunjungan. */
@@ -54,8 +55,9 @@ export function blirik(dasar: string, bintik: string, benih: number, rapat = 1):
 /** Lantai tegel dari motif SVG, 2 x 2 keping dengan nat dan beda rona tipis antar keping. */
 export async function tegel(): Promise<Texture> {
   const gambar = new Image();
-  gambar.src = "/dunia/tegel.svg";
+  gambar.src = URL.createObjectURL(await ambil("tegel.svg"));
   await gambar.decode();
+  URL.revokeObjectURL(gambar.src);
   const s = 1024;
   const { el, c } = kanvas(s);
   const r = acak(11);

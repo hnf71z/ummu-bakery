@@ -17,11 +17,16 @@ export function Kepala() {
         >
           {toko.nama}
         </Link>
-        <nav aria-label="Utama" className="pointer-events-auto plat flex min-h-12 shrink-0 items-center px-1.5 font-semibold">
+        <nav
+          aria-label="Utama"
+          className="pointer-events-auto plat flex min-h-12 shrink-0 items-stretch gap-0.5 p-2 font-semibold sm:gap-1"
+        >
           <TautanNav href="/menu" label="Etalase" />
-          <span className="hidden md:block min-[32rem]:lebar:block">
-            <TautanNav href="/cara-pesan" label="Cara pesan" />
-          </span>
+          <TautanNav
+            href="/cara-pesan"
+            label="Cara pesan"
+            className="hidden md:flex min-[32rem]:lebar:flex"
+          />
           <TautanNav href="/checkout" label="Keranjang" keranjang />
         </nav>
       </div>

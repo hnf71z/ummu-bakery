@@ -39,7 +39,12 @@ async function Isi() {
         di berkas README.md.
       </p>
       <form action={keluar}>
-        <Button type="submit" variant="outline" size="isian" className="w-full">
+        <Button
+          type="submit"
+          variant="ghost"
+          size="pintu"
+          className="w-full border border-muted-foreground text-enamel hover:bg-enamel/10 hover:text-enamel"
+        >
           Keluar dari akun ini
         </Button>
       </form>

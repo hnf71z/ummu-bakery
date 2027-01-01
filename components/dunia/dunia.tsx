@@ -1,14 +1,17 @@
 "use client";
 
-import { Canvas, useThree } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
 import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Object3D, type Group, type Points } from "three";
-import { muatAset, namaRoti } from "./aset";
+import { muatAset } from "./aset";
 import { PenyediaBahan } from "./bahan";
+import { namaRoti, slugRoti } from "./berkas";
+import "./cahaya";
 import { Debu } from "./debu";
 import { Efek, ketajaman, PENGATURAN, type Mutu } from "./efek";
 import { Etalase } from "./etalase";
 import { Kamera } from "./kamera";
+import { Kanvas } from "./kanvas";
 import { Kasir } from "./kasir";
 import { useAdegan } from "./keadaan";
 import { Keranjang } from "./keranjang";
@@ -21,7 +24,7 @@ import { Pintu } from "./pintu";
 import { Rak } from "./rak";
 import { RotiPilihanSemua } from "./roti";
 import { Ruang } from "./ruang";
-import { slugRoti, type Pilihan } from "./susun-roti";
+import type { Pilihan } from "./susun-roti";
 import { ETALASE, MEJA, PINTU, POSISI_MATAHARI, PUSAT_ROSTER, SUDUT_MATAHARI } from "./tata";
 
 type Props = {
@@ -173,7 +176,7 @@ export default function Dunia({ terlihat, harga, pilihan, onMuat, onHilang }: Pr
   const turun = useCallback(() => setMutu((m) => Math.max(0, m - 1) as Mutu), []);
 
   return (
-    <Canvas
+    <Kanvas
       flat
       shadows="percentage"
       dpr={[1, ketajaman(mutu, awal)]}
@@ -186,6 +189,6 @@ export default function Dunia({ terlihat, harga, pilihan, onMuat, onHilang }: Pr
       </Suspense>
       <PantauLaju mutu={mutu} onTurun={turun} />
       <JagaKonteks onHilang={onHilang} />
-    </Canvas>
+    </Kanvas>
   );
 }

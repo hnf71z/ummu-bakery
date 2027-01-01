@@ -242,4 +242,14 @@ insert into public.products (id, slug, nama, deskripsi, harga, foto_url, kategor
     '5b0c1f0e-6a55-4c3e-9d57-0a4f5f6d1a02', 'brownies', 'Brownies',
     'Cokelat pekat dengan remah yang padat. Di atasnya ada lapisan cokelat, taburan kacang, dan satu bola cokelat.',
     25000, '/roti/brownies-bola-potong.webp', 'Kue', 16, now() + interval '1 second'
+  ),
+  (
+    '5b0c1f0e-6a55-4c3e-9d57-0a4f5f6d1a03', 'bun-keju-stroberi', 'Bun Keju Stroberi',
+    'Bun lembut berbalut taburan remah mentega. Tengahnya cekung berisi krim keju putih dan selai stroberi merah mengilap.',
+    20000, '/roti/bun-keju-stroberi.webp', 'Roti', 20, now() + interval '2 seconds'
+  ),
+  (
+    '5b0c1f0e-6a55-4c3e-9d57-0a4f5f6d1a04', 'cookie-cokelat', 'Cookie Cokelat',
+    'Cookie cokelat tebal dengan permukaan retak. Di atasnya ada potongan cokelat susu dan taburan garam laut.',
+    15000, '/roti/cookie-cokelat.webp', 'Kue', 24, now() + interval '3 seconds'
   );

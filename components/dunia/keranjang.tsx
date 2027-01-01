@@ -14,9 +14,10 @@ import {
   type PerspectiveCamera,
 } from "three";
 import { dindingRotan, gagangRotan, ROTAN, serbet } from "./anyaman";
-import { namaRoti, rinci, type Aset, type NamaRoti } from "./aset";
+import { rinci, type Aset } from "./aset";
 import { useBahan, type Bahan } from "./bahan";
-import { TEMPAT } from "./etalase";
+import { namaRoti, type NamaRoti } from "./berkas";
+import { tempat } from "./etalase";
 import { layarTegak } from "./bingkai";
 import { useAdegan, type SlugModel } from "./keadaan";
 import { ANGKA_KERANJANG, BABAK, MUAT, perjalanan, type Perjalanan } from "./perjalanan";
@@ -30,11 +31,15 @@ type Tempat = { p: [number, number, number]; skala: number; lompat: number };
 const DI_DEPAN: Record<"mendatar" | "tegak", Record<SlugModel, Tempat>> = {
   mendatar: {
     croissant: { p: [-0.33, 1.02, -3.76], skala: 0.95, lompat: 0.17 },
-    brownies: { p: [-0.33, 1.02, -3.72], skala: 0.95, lompat: 0.15 },
+    brownies: { p: [-0.33, 1.02, -3.74], skala: 0.95, lompat: 0.16 },
+    "bun-keju-stroberi": { p: [-0.33, 1.02, -3.74], skala: 0.95, lompat: 0.16 },
+    "cookie-cokelat": { p: [-0.33, 1.02, -3.74], skala: 0.95, lompat: 0.16 },
   },
   tegak: {
     croissant: { p: [-0.72, 1.095, -3.85], skala: 0.8, lompat: 0.1 },
-    brownies: { p: [-0.72, 1.03, -3.8], skala: 0.8, lompat: 0.06 },
+    brownies: { p: [-0.72, 1.095, -3.85], skala: 0.8, lompat: 0.1 },
+    "bun-keju-stroberi": { p: [-0.72, 1.095, -3.85], skala: 0.8, lompat: 0.1 },
+    "cookie-cokelat": { p: [-0.72, 1.095, -3.85], skala: 0.8, lompat: 0.1 },
   },
 };
 
@@ -50,7 +55,10 @@ const TUMPUK: [number, number, number, number, number][] = [
   [0.004, 0.166, -0.008, 0.1, 0.42],
 ];
 const SUSUNAN = Object.fromEntries(
-  namaRoti.map((n) => [n, TUMPUK.map(([x, y, z, hadap, rebah]) => letakkan(n, [x, y, z], LEBAR, { hadap, rebah }))]),
+  namaRoti.map((n) => [
+    n,
+    TUMPUK.map(([x, y, z, hadap, rebah]) => letakkan(n, [x, y, z], LEBAR, { hadap, rebah, tegak: true })),
+  ]),
 ) as Record<NamaRoti, Matrix4[]>;
 
 /** Gagang terlipat ke depan selama keranjang diisi, dalam radian. */
@@ -195,14 +203,14 @@ class KeranjangRotan {
     gagang.rotation.x = TERLIPAT * Math.exp(-7 * u) * Math.cos(9 * u);
   }
 
-  /** Roti yang sedang dipajang melompat lebih dulu. Berikutnya diambil dari baris di etalase. */
+  /** Roti yang sedang dipajang melompat lebih dulu. Berikutnya diambil dari loyangnya di etalase, menurut `urutan`. */
   private lepaskan({ wadah, rupa }: Penumpang, nama: NamaRoti, urutan: number): Letak {
     const pajang = pajangan.get(nama);
     const terpajang = pajang !== undefined && pajang.tampil() > 0.35;
     const isi = terpajang ? rinci.get(nama) : undefined;
     const { dekat } = rupa[nama];
     if (isi && dekat.children.length === 0) {
-      dekat.add(...isi.map((b) => satuRoti(b.geometri, this.bahan[b.bola ? "bola" : nama])));
+      dekat.add(...isi.map((b) => satuRoti(b.geometri, this.bahan[b.bahan])));
     }
     for (const n of namaRoti) {
       rupa[n].dekat.visible = n === nama && isi !== undefined;
@@ -216,10 +224,9 @@ class KeranjangRotan {
       pajang.pulang();
       return dari;
     }
-    const { p, lebar } = TEMPAT[nama];
-    const geser = nama === "croissant" ? (urutan % 2 ? 1 : -1) * Math.ceil(urutan / 2) : (urutan >> 1) * (nama === "brownies-bola" ? -1 : 1);
+    const { p, lebar } = tempat(nama, urutan);
     const [pos, putar] = [new Vector3(), new Quaternion()];
-    letakkan(nama, [p[0] + geser * 0.225, p[1], p[2]], lebar, { rebah: 0.42 }).decompose(pos, putar, ukuran);
+    letakkan(nama, p, lebar, { rebah: 0.42 }).decompose(pos, putar, ukuran);
     return { p: pos, q: putar, s: lebar };
   }
 }

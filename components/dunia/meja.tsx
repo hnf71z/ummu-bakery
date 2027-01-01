@@ -12,12 +12,14 @@ import {
   type Texture,
 } from "three";
 import { rupiah } from "@/lib/format";
+import { slugModel } from "@/lib/model";
 import { toko } from "@/lib/toko";
-import type { Aset, NamaRoti } from "./aset";
+import type { Aset } from "./aset";
 import { useBahan } from "./bahan";
+import type { NamaRoti } from "./berkas";
 import { gabung, kotak, putar, rusuk, taruh, tebalkan } from "./geometri";
 import { useAdegan } from "./keadaan";
-import { useIsiTiba } from "./perjalanan";
+import { jenisRoti, useIsiTiba } from "./perjalanan";
 import { letakkan, letakKosong, SusunRoti } from "./susun-roti";
 import { MEJA, URUTAN } from "./tata";
 import { tulisan } from "./tekstur";
@@ -131,24 +133,16 @@ function buatBentuk() {
 /** Isi nampan mengikuti keranjang, dibagi rata kalau jenisnya lebih dari satu. */
 function isiNampan(keranjang: Record<string, number>) {
   const letak = letakKosong();
-  const jumlah = { croissant: keranjang.croissant ?? 0, brownies: keranjang.brownies ?? 0 };
+  const banyak = Math.max(0, ...slugModel.map((slug) => keranjang[slug] ?? 0));
   const antrean: NamaRoti[] = [];
-  let [c, b] = [jumlah.croissant, jumlah.brownies];
-  while (antrean.length < MUAT && c + b > 0) {
-    if (c > 0) {
-      antrean.push("croissant");
-      c--;
-    }
-    if (b > 0 && antrean.length < MUAT) {
-      antrean.push(b % 2 ? "brownies-bola" : "brownies-panjang");
-      b--;
-    }
+  for (let n = 0; n < banyak && antrean.length < MUAT; n++) {
+    antrean.push(...slugModel.filter((slug) => (keranjang[slug] ?? 0) > n).map(jenisRoti));
   }
-  antrean.forEach((jenis, i) => {
-    const kolom = i % 4;
-    const baris = Math.floor(i / 4);
+  antrean.slice(0, MUAT).forEach((jenis, i) => {
+    const kolom = i % 3;
+    const baris = Math.floor(i / 3);
     letak[jenis].push(
-      letakkan(jenis, [NAMPAN[0] - 0.165 + kolom * 0.11, ATAS + 0.012, NAMPAN[2] + 0.07 - baris * 0.13], 0.118, {
+      letakkan(jenis, [NAMPAN[0] - 0.143 + kolom * 0.143, ATAS + 0.012, NAMPAN[2] + 0.07 - baris * 0.13], 0.118, {
         hadap: ((i * 37) % 10) * 0.05 - 0.22,
         rebah: 0.5,
       }),

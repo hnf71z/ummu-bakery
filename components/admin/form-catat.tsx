@@ -308,13 +308,13 @@ export function FormCatat({ produk, kini }: { produk: Produk[]; kini: string }) 
         <Button type="submit" size="lg" aria-busy={menyimpan}>
           {tombol(items.length ? `Simpan pesanan, ${rupiah(total)}` : "Simpan pesanan")}
         </Button>
-        <p className="text-sm text-muted-foreground">Ongkos kirim belum termasuk.</p>
+        {isian.cara === "kirim" && <p className="text-sm text-muted-foreground">Ongkos kirim belum termasuk.</p>}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-30 grid gap-2.5 border-t border-border bg-card px-5 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:hidden">
         {galatUmum}
         <p className="flex items-baseline justify-between gap-4">
-          <span className="text-sm text-muted-foreground">Total, belum termasuk ongkir</span>
+          <span className="text-sm text-muted-foreground">Total{isian.cara === "kirim" && ", belum termasuk ongkir"}</span>
           <span className="text-lg font-bold tabular-nums">{rupiah(total)}</span>
         </p>
         <Button type="submit" size="lg" aria-busy={menyimpan}>

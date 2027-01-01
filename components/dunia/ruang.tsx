@@ -169,7 +169,7 @@ export function Ruang({ tegel, pantulan, lantaiRef }: Props) {
   return (
     <group renderOrder={URUTAN.ruangan}>
       <group ref={lantaiRef} renderOrder={URUTAN.ruangan}>
-        <mesh geometry={bentuk.karpet} material={khusus.karpet} receiveShadow />
+        <mesh name="karpet" geometry={bentuk.karpet} material={khusus.karpet} receiveShadow />
         <mesh geometry={bentuk.polos} material={khusus.polos} receiveShadow />
         <mesh geometry={bentuk.garis} material={khusus.garis} receiveShadow />
       </group>

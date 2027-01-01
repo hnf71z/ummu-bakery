@@ -3,6 +3,10 @@ import type { CSSProperties } from "react";
 import type { DataLatar } from "./cocokkan";
 import browniesMendatar from "./foto/brownies-mendatar.webp";
 import browniesTegak from "./foto/brownies-tegak.webp";
+import bunMendatar from "./foto/bun-keju-stroberi-mendatar.webp";
+import bunTegak from "./foto/bun-keju-stroberi-tegak.webp";
+import cookieMendatar from "./foto/cookie-cokelat-mendatar.webp";
+import cookieTegak from "./foto/cookie-cokelat-tegak.webp";
 import croissantMendatar from "./foto/croissant-mendatar.webp";
 import croissantTegak from "./foto/croissant-tegak.webp";
 import etalaseMendatar from "./foto/etalase-mendatar.webp";
@@ -23,6 +27,8 @@ const FOTO: Record<Exclude<Tempat, "pintu">, { mendatar: StaticImageData; tegak:
   etalase: { mendatar: etalaseMendatar, tegak: etalaseTegak },
   croissant: { mendatar: croissantMendatar, tegak: croissantTegak },
   brownies: { mendatar: browniesMendatar, tegak: browniesTegak },
+  "bun-keju-stroberi": { mendatar: bunMendatar, tegak: bunTegak },
+  "cookie-cokelat": { mendatar: cookieMendatar, tegak: cookieTegak },
   meja: { mendatar: mejaMendatar, tegak: mejaTegak },
   selesai: { mendatar: selesaiMendatar, tegak: selesaiTegak },
 };

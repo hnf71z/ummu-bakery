@@ -4,16 +4,18 @@ import {
   Mesh,
   MeshPhysicalMaterial,
   SRGBColorSpace,
-  TextureLoader,
-  type Texture,
+  Texture,
+  type MeshPhysicalMaterialParameters,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { ambil, namaRoti, type NamaRoti } from "./berkas";
 import { tegel } from "./tekstur";
 
-export type BagianRoti = { geometri: BufferGeometry; bola: boolean };
-export const namaRoti = ["croissant", "brownies-bola", "brownies-panjang"] as const;
-export type NamaRoti = (typeof namaRoti)[number];
+/** Bagian model rinci yang bahannya lain dari badan rotinya. Namanya sama dengan nama bahan di berkas GLB. */
+type BagianKhusus = "bola" | "krim" | "selai" | "taburan";
+export type NamaBahanRoti = NamaRoti | BagianKhusus;
+export type BagianRoti = { geometri: BufferGeometry; bahan: NamaBahanRoti };
 export type BagianKasir = "wajah" | "kerudung" | "ciput" | "badan" | "celemek" | "tangan";
 
 export type Aset = {
@@ -24,6 +26,7 @@ export type Aset = {
   kasir: Record<BagianKasir, BufferGeometry>;
 };
 
+/** Tetap disimpan walau gagal. Kalau dikosongkan, React mengunduh semuanya lagi tanpa henti. */
 let janji: Promise<Aset> | null = null;
 
 /**
@@ -45,7 +48,8 @@ function jadiFloat(asal: BufferGeometry): BufferGeometry {
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 async function muatBagian(nama: string) {
-  const { scene } = await gltf.loadAsync(`/dunia/${nama}.glb`);
+  const isi = await ambil(`${nama}.glb`);
+  const { scene } = await gltf.parseAsync(await isi.arrayBuffer(), "");
   const hasil: { nama: string; bahan: string; geometri: BufferGeometry }[] = [];
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
@@ -61,16 +65,41 @@ async function muatBagian(nama: string) {
   return hasil;
 }
 
+/** Tekstur tiap roti. Isinya gambar kecil dulu, lalu gambar penuhnya menyusul bersama model rinci. */
+const warna = Object.fromEntries(
+  namaRoti.map((nama) => {
+    const t = new Texture<ImageBitmap>();
+    t.colorSpace = SRGBColorSpace;
+    t.flipY = false;
+    t.anisotropy = 8;
+    return [nama, t];
+  }),
+) as Record<NamaRoti, Texture<ImageBitmap>>;
+
+async function pasangWarna(nama: NamaRoti, berkas: string) {
+  // Dibuka di luar jalur utama, supaya halamannya tidak tersendat saat gambar penuhnya datang.
+  const gambar = await createImageBitmap(await ambil(berkas));
+  const t = warna[nama];
+  // Ukurannya lain dari gambar sebelumnya, jadi tempatnya di kartu grafis dibuat ulang.
+  t.dispose();
+  t.image?.close();
+  t.image = gambar;
+  t.needsUpdate = true;
+}
+
 /** Model rinci yang sudah terunduh, untuk roti yang sedang didekati. */
 export const rinci = new Map<NamaRoti, BagianRoti[]>();
 const janjiRinci = new Map<NamaRoti, Promise<BagianRoti[]>>();
 
-/** Model rinci lebih berat daripada semua model lain digabung, jadi baru diunduh setelah toko tampil. */
+/** Model rinci dan tekstur penuhnya lebih berat daripada semua berkas lain digabung, jadi baru diunduh saat perlu. */
 export function muatRinci(nama: NamaRoti): Promise<BagianRoti[]> {
   let j = janjiRinci.get(nama);
   if (!j) {
-    j = muatBagian(nama).then((semua) => {
-      const isi = semua.map(({ geometri, bahan }) => ({ geometri, bola: bahan === "bola" }));
+    j = Promise.all([muatBagian(nama), pasangWarna(nama, `${nama}.webp`)]).then(([semua]) => {
+      const isi = semua.map(({ geometri, bahan }) => ({
+        geometri,
+        bahan: bahan === "badan" ? nama : (bahan as BagianKhusus),
+      }));
       rinci.set(nama, isi);
       return isi;
     });
@@ -80,14 +109,24 @@ export function muatRinci(nama: NamaRoti): Promise<BagianRoti[]> {
   return j;
 }
 
+let antrean: Promise<unknown> = Promise.resolve();
+
+/** Seperti muatRinci, tetapi bergiliran, supaya tidak berebut jaringan dengan roti yang sedang didatangi. */
+export function antreRinci(nama: NamaRoti): Promise<BagianRoti[]> {
+  const giliran = antrean.then(() => muatRinci(nama));
+  antrean = giliran.catch(() => {});
+  return giliran;
+}
+
 /**
  * Memuat semua yang diperlukan untuk menampilkan toko, sekali saja. `dekat` adalah roti yang langsung dipajang karena
- * halamannya dibuka langsung, jadi model rincinya ikut ditunggu.
+ * halamannya dibuka langsung, jadi model rincinya ikut ditunggu. Daftar berkasnya harus sama dengan pesanAwal().
  */
 export function muatAset(saatMaju: (bagian: number) => void, dekat: NamaRoti[]): Promise<Aset> {
   if (!janji) {
     let selesai = 0;
-    const total = 8 + dekat.length;
+    // Tegel dan kasir, lalu tekstur dan model ringan tiap roti.
+    const total = 2 + namaRoti.length * 2;
     const hitung = <T>(p: Promise<T>) =>
       p.then((hasil) => {
         saatMaju(++selesai / total);
@@ -96,47 +135,65 @@ export function muatAset(saatMaju: (bagian: number) => void, dekat: NamaRoti[]):
 
     const bernama = async <K extends string>(nama: string) =>
       Object.fromEntries((await muatBagian(nama)).map((b) => [b.nama, b.geometri])) as Record<K, BufferGeometry>;
-    const warna = async (nama: NamaRoti) => {
-      const t = await new TextureLoader().loadAsync(`/dunia/${nama}.webp`);
-      t.colorSpace = SRGBColorSpace;
-      t.flipY = false;
-      t.anisotropy = 8;
-      return t;
-    };
     const semuaRoti = async <T>(muat: (nama: NamaRoti) => Promise<T>) =>
       Object.fromEntries(await Promise.all(namaRoti.map(async (n) => [n, await hitung(muat(n))]))) as Record<
         NamaRoti,
         T
       >;
 
+    const gambarKecil = (n: NamaRoti) => pasangWarna(n, `${n}-kecil.webp`);
+
     janji = Promise.all([
       hitung(tegel()),
-      semuaRoti(warna),
       semuaRoti((n) => bernama<"kecil" | "mini">(`${n}-kecil`)),
       hitung(bernama<BagianKasir>("kasir")),
       // Tanpa model rinci, rotinya tetap tampil dengan model ringan.
-      Promise.all(dekat.map((n) => hitung(muatRinci(n).catch(() => null)))),
+      semuaRoti((n) => (dekat.includes(n) ? muatRinci(n).then(() => {}, () => gambarKecil(n)) : gambarKecil(n))),
       document.fonts.ready,
-    ]).then(([lantai, foto, kecil, kasir]) => ({ tegel: lantai, warna: foto, kecil, kasir }));
-    janji.catch(() => {
-      janji = null;
-    });
+    ]).then(([lantai, kecil, kasir]) => ({ tegel: lantai, warna, kecil, kasir }));
   }
   return janji;
 }
 
-export function bahanRoti(nama: NamaRoti, warna: Texture, bola = false) {
-  const cokelat = nama !== "croissant";
+/** Rupa tiap bahan roti. `dari` adalah model yang teksturnya dipakai. */
+const RUPA: Record<NamaBahanRoti, { dari: NamaRoti } & MeshPhysicalMaterialParameters> = {
+  croissant: { dari: "croissant", bumpScale: 2.2, roughness: 0.42, clearcoat: 0.25 },
+  // Remah cokelat berongga, jadi pantulannya separuh dari permukaan biasa. Dengan pantulan penuh cokelatnya tampak abu-abu.
+  "brownies-bola": { dari: "brownies-bola", bumpScale: 1.1, roughness: 0.72, specularIntensity: 0.5 },
+  /** Bola cokelat dan lapisan glasir di atas brownies. */
+  bola: { dari: "brownies-bola", bumpScale: 0, roughness: 0.2, clearcoat: 0.6, emissiveIntensity: 0.05 },
+  "bun-keju-stroberi": { dari: "bun-keju-stroberi", bumpScale: 1.1, roughness: 0.8, emissiveIntensity: 0.16 },
+  krim: { dari: "bun-keju-stroberi", bumpScale: 0.4, roughness: 0.4, clearcoat: 0.3, emissiveIntensity: 0.12 },
+  selai: {
+    dari: "bun-keju-stroberi",
+    bumpScale: 0.6,
+    roughness: 0.16,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+    emissiveIntensity: 0.12,
+  },
+  "cookie-cokelat": { dari: "cookie-cokelat", bumpScale: 1.1, roughness: 0.78, specularIntensity: 0.5 },
+  /** Potongan cokelat dan garam di atas cookie. */
+  taburan: { dari: "cookie-cokelat", bumpScale: 0.4, roughness: 0.38, clearcoat: 0.35, emissiveIntensity: 0.2 },
+};
+
+function bahanRoti(nama: NamaBahanRoti, warna: Aset["warna"]) {
+  const { dari, ...rupa } = RUPA[nama];
+  const foto = warna[dari];
   return new MeshPhysicalMaterial({
-    map: warna,
-    bumpMap: warna,
-    bumpScale: bola ? 0 : cokelat ? 1.1 : 2.2,
-    roughness: bola ? 0.2 : cokelat ? 0.72 : 0.42,
-    clearcoat: bola ? 0.6 : cokelat ? 0 : 0.25,
+    map: foto,
+    bumpMap: foto,
     clearcoatRoughness: 0.3,
     // Sisi yang membelakangi matahari tetap menampilkan warna asli fotonya.
     emissive: "#ffffff",
-    emissiveMap: warna,
-    emissiveIntensity: bola ? 0.05 : 0.3,
+    emissiveMap: foto,
+    emissiveIntensity: 0.3,
+    ...rupa,
   });
 }
+
+export const semuaBahanRoti = (warna: Aset["warna"]) =>
+  Object.fromEntries((Object.keys(RUPA) as NamaBahanRoti[]).map((nama) => [nama, bahanRoti(nama, warna)])) as Record<
+    NamaBahanRoti,
+    MeshPhysicalMaterial
+  >;

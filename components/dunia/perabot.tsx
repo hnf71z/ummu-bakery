@@ -115,8 +115,8 @@ function buatBentuk() {
     ]),
     pot: gabung(POT_DALAM.map((titik) => taruh(putar(POT, 30), titik))),
     daun: lidahMertua(POT_DALAM.map(([px, , pz]) => [px, 0.24, pz])),
-    jarumJam: kotak(0.004, 0.095, 0.011, 0.002).translate(0, 0.04, 0),
-    jarumMenit: kotak(0.004, 0.145, 0.007, 0.002).translate(0, 0.062, 0),
+    jarumJam: gabung([kotak(0.004, 0.095, 0.011, 0.002)]).translate(0, 0.04, 0),
+    jarumMenit: gabung([kotak(0.004, 0.145, 0.007, 0.002)]).translate(0, 0.062, 0),
     poros: batang(0.009, 0.01, 12).rotateZ(Math.PI / 2),
   };
 }

@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/88",
-        /** Kuning mentega. Hanya untuk Catat pesanan. */
+        /** Kuning mentega. Hanya untuk Catat pesanan dan halaman masuk. */
         cta: "bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/88",
         outline: "border border-border bg-card text-foreground shadow-kartu hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
@@ -20,6 +20,8 @@ const buttonVariants = cva(
         sm: "h-11 px-4 text-sm has-[>svg]:px-3 lg:h-9",
         lg: "h-12 px-6 text-base",
         isian: "h-11 px-4 text-[0.9375rem]",
+        /** Halaman masuk. */
+        pintu: "h-13 rounded-xl px-6 text-[1.0625rem] lg:h-12 lg:rounded-lg lg:text-base",
         icon: "size-11 lg:size-10",
       },
     },

@@ -66,6 +66,7 @@ async function IsiNota({ id }: { id: string }) {
   }
 
   const hari = tanggalDipilih(nota.tanggal_terima, nota.created_at);
+  const dikirim = nota.cara_terima === "kirim";
   return (
     <div className="space-y-4">
       <NotaJadi />
@@ -100,7 +101,7 @@ async function IsiNota({ id }: { id: string }) {
           </tbody>
         </table>
         <p className="flex items-baseline justify-between gap-3">
-          <span className="font-semibold">Total, belum termasuk ongkos kirim</span>
+          <span className="font-semibold">Total{dikirim && ", belum termasuk ongkos kirim"}</span>
           <span className="font-judul text-2xl tabular-nums">{rupiah(nota.total)}</span>
         </p>
         <div>
@@ -108,7 +109,7 @@ async function IsiNota({ id }: { id: string }) {
             <span className="font-semibold">{hari ? labelCara[nota.cara_terima] : "Cara terima"}:</span>{" "}
             {hari ?? labelCara[nota.cara_terima]}
           </p>
-          {nota.cara_terima === "ambil" && (
+          {!dikirim && (
             <p>
               {toko.alamat}. Buka {toko.jamBuka}.
             </p>
@@ -130,7 +131,7 @@ async function IsiNota({ id }: { id: string }) {
             </a>
             <p>
               {toko.whatsapp
-                ? "Rekening tujuan dan ongkos kirim dibalas di WhatsApp."
+                ? `Rekening tujuan${dikirim ? " dan ongkos kirim" : ""} dibalas di WhatsApp.`
                 : "Nomor WhatsApp toko belum diisi, jadi WhatsApp akan meminta kamu memilih kontak."}
             </p>
           </>

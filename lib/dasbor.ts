@@ -3,8 +3,9 @@ import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { cekAkses, type Akses } from "./admin";
-import { bacaLokal, gantiStatusLokal, ubahLokal } from "./data-lokal";
+import { bacaLokal, gantiStatusLokal, saranLokal, simpanSaranLokal, ubahLokal } from "./data-lokal";
 import type { Pesanan, Produk, RekapHari, StatusPesanan } from "./jenis";
+import { skemaSaran, type Saran, type SaranTersimpan } from "./saran";
 import { pakaiSupabase } from "./supabase/konfigurasi";
 import { supabaseSesi } from "./supabase/sesi";
 import { awalHari, tambahHari, tanggalWib } from "./tanggal";
@@ -178,4 +179,34 @@ export async function simpanProduk({ slug, harga, stok, stokLama, aktif }: Masuk
   if (data.length) return null;
   const { data: kini } = await db.from("products").select("stok").eq("slug", slug).maybeSingle();
   return kini ? bentrok(kini.stok) : "Produk tidak ditemukan. Muat ulang halaman ini.";
+}
+
+export const TABEL_SARAN_KOSONG =
+  "Tempat menyimpan saran belum ada di Supabase. Jalankan supabase/migrations/0003_saran_ai.sql di SQL Editor.";
+
+/** Saran AI yang terakhir disimpan. Null kalau belum pernah disusun. */
+export async function bacaSaran(): Promise<SaranTersimpan | "belum-ada-tabel" | null> {
+  await wajibAdmin();
+  let baris: { isi: unknown; disusun_at: string } | null;
+  if (pakaiSupabase) {
+    const { data, error } = await (await supabaseSesi()).from("saran_ai").select("isi, disusun_at").maybeSingle();
+    if (error && ["PGRST205", "42P01"].includes(error.code)) return "belum-ada-tabel";
+    if (error) throw new Error(`Saran gagal dimuat: ${error.message}`);
+    baris = data;
+  } else baris = await saranLokal();
+  const isi = skemaSaran.safeParse(baris?.isi);
+  return baris && isi.success ? { isi: isi.data, disusun_at: baris.disusun_at } : null;
+}
+
+/** Saran baru menggantikan yang lama. Hak aksesnya diperiksa oleh pemanggil. */
+export async function simpanSaran(isi: Saran): Promise<string | null> {
+  const baris = { isi, disusun_at: new Date().toISOString() };
+  if (!pakaiSupabase) {
+    await simpanSaranLokal(baris);
+    return null;
+  }
+  const { error } = await (await supabaseSesi()).from("saran_ai").upsert({ id: 1, ...baris });
+  if (!error) return null;
+  console.error("simpan saran gagal:", error.code, error.message);
+  return "Saran sudah ditulis tetapi belum tersimpan karena ada gangguan.";
 }

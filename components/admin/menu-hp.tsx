@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, Ellipsis, LogOut, Plus, Store } from "lucide-react";
+import { Ellipsis, LogOut, Plus, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { startTransition } from "react";
@@ -17,14 +17,16 @@ import {
 import { daftarMenu, HALAMAN_CATAT, sedangDibuka } from "./menu";
 import { ButirTema } from "./pilih-tema";
 
-const [ringkasan, pesanan, riwayat, , produk] = daftarMenu;
+const [ringkasan, pesanan, riwayat, pendapatan, insight, produk] = daftarMenu;
+/** Tidak muat di menu bawah, jadi masuk ke menu titik tiga. Di menu bawah, Ringkasan yang tertanda. */
+const diTitikTiga = [pendapatan, insight];
 
-/** Menu bawah untuk HP dan tablet. Pendapatan ada di menu titik tiga dan di halaman Ringkasan. */
+/** Menu bawah untuk HP dan tablet. */
 export function MenuBawah() {
   const alamat = usePathname();
   if (alamat === HALAMAN_CATAT) return null;
   const butir = ({ href, label, Ikon }: (typeof daftarMenu)[number]) => {
-    const dibuka = sedangDibuka(href, alamat) || (href === "/admin" && alamat === "/admin/pendapatan");
+    const dibuka = sedangDibuka(href, alamat) || (href === "/admin" && diTitikTiga.some((m) => sedangDibuka(m.href, alamat)));
     return (
       <li key={href}>
         <Link
@@ -73,12 +75,14 @@ export function MenuLain({ bisaKeluar }: { bisaKeluar: boolean }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <Link href="/admin/pendapatan">
-            <ChartColumn />
-            Pendapatan
-          </Link>
-        </DropdownMenuItem>
+        {diTitikTiga.map(({ href, label, Ikon }) => (
+          <DropdownMenuItem key={href} asChild>
+            <Link href={href}>
+              <Ikon />
+              {label}
+            </Link>
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Tema</DropdownMenuLabel>
         <ButirTema />

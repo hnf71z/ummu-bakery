@@ -21,18 +21,24 @@ import {
   type Object3D,
 } from "three";
 import type { BagianKasir } from "./aset";
-import { kotak, uvPenuh } from "./geometri";
+import { kotakGambar, uvPenuh } from "./geometri";
 import type { Gestur } from "./keadaan";
 import { acak, batik, tulisan } from "./tekstur";
 
 /** Semua ukuran dalam meter, dari lantai tempat kasir berdiri. Kasir menghadap ke z positif. */
 const LEHER = 1.36;
-const BAHU = new Vector3(0.172, 1.196, 0);
+/**
+ * Pusat bulatan bahu di model badan. Lengan baju berpangkal di sini dengan jari-jari sedikit lebih besar daripada
+ * bulatannya (6,8 cm), jadi bahunya terbungkus lengan baju dan tidak ada tepi yang terlihat.
+ */
+const BAHU = new Vector3(0.137, 1.213, -0.003);
+const JARI_BAHU = 0.0695;
 /** Panjang lengan atas, sama dengan lengan bawah. */
-const RUAS = 0.213;
+const RUAS = 0.222;
+/** Siku membelok sejauh ini di kedua ruasnya, dan pergelangan mulai condong ke arah tangan sejauh ini dari ujungnya. */
+const BELOK = 0.1;
+const GELANG = 0.08;
 const MATA = { x: 0.049, y: 1.494, z: 0.1125 };
-const CINCIN = 26;
-const SISI = 14;
 
 type Tangan = { p: Vector3; jari: Vector3; telapak: Vector3; siku: Vector3 };
 type Titik = [number, number, number];
@@ -67,8 +73,8 @@ const SIKAP: Record<Gestur, { kanan: Tangan; kiri: Tangan; bungkuk: number }> = 
     bungkuk: 0,
   },
   catat: {
-    kanan: tangan([-0.035, 0.985, 0.255], [0.3, -0.3, 0.9], [0.45, -0.9, 0.1]),
-    kiri: tangan([-0.13, 0.972, 0.262], [0.62, -0.06, 0.78], [0, -1, 0.02]),
+    kanan: tangan([-0.112, 1.007, 0.199], [0.24, -0.11, 0.96], [0.8, -0.6, 0.08]),
+    kiri: tangan([-0.13, 0.977, 0.262], [0.62, -0.06, 0.78], [0, -1, 0.02]),
     bungkuk: 0.05,
   },
 };
@@ -81,56 +87,73 @@ const silang = new Vector3();
 const titik = new Vector3();
 const matriks = new Matrix4();
 
-/** Pipa sepanjang deretan titik dengan jari-jari yang bisa berubah. */
+/** Satu cincin pipa: letaknya di sepanjang jalur, jari-jarinya, baris motifnya, dan terangnya (0 sampai 1). */
+type Cincin = { s: number; r: number; v: number; terang?: number };
+
+/** Pipa sepanjang sebuah jalur, dengan jari-jari yang bisa berubah. */
 class Pipa {
   readonly geometri = new BufferGeometry();
   private readonly posisi: Float32BufferAttribute;
   private readonly normal: Float32BufferAttribute;
+  /** Kemiringan dinding pipa di tiap cincin: ke luar, lalu ke arah jalur. */
+  private readonly miring: [number, number][];
+  private readonly lingkar: [number, number][];
 
   constructor(
-    private readonly cincin: number,
-    private readonly sisi: number,
+    private readonly cincin: Cincin[],
+    sisi: number,
   ) {
-    const n = cincin * (sisi + 1);
+    this.lingkar = Array.from({ length: sisi + 1 }, (_, j) => {
+      const sudut = (j / sisi) * Math.PI * 2;
+      return [Math.cos(sudut), Math.sin(sudut)];
+    });
+    const n = cincin.length * (sisi + 1);
     this.posisi = new Float32BufferAttribute(n * 3, 3);
     this.normal = new Float32BufferAttribute(n * 3, 3);
     const uv = new Float32Array(n * 2);
+    const warna = new Float32Array(n * 3);
     const urut: number[] = [];
-    for (let i = 0; i < cincin; i++) {
+    for (let i = 0; i < cincin.length; i++) {
       for (let j = 0; j <= sisi; j++) {
         const a = i * (sisi + 1) + j;
-        uv.set([(j / sisi) * 2, (i / (cincin - 1)) * 2.6], a * 2);
-        if (i < cincin - 1 && j < sisi) urut.push(a, a + 1, a + sisi + 1, a + 1, a + sisi + 2, a + sisi + 1);
+        uv.set([(j / sisi) * 2, cincin[i].v], a * 2);
+        warna.fill(cincin[i].terang ?? 1, a * 3, a * 3 + 3);
+        if (i < cincin.length - 1 && j < sisi) urut.push(a, a + 1, a + sisi + 1, a + 1, a + sisi + 2, a + sisi + 1);
       }
     }
+    this.miring = cincin.map((_, i) => {
+      const [a, b] = [cincin[Math.max(0, i - 1)], cincin[Math.min(cincin.length - 1, i + 1)]];
+      const p = Math.hypot(b.s - a.s, b.r - a.r);
+      return [(b.s - a.s) / p, (a.r - b.r) / p];
+    });
     this.geometri.setAttribute("position", this.posisi);
     this.geometri.setAttribute("normal", this.normal);
     this.geometri.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+    this.geometri.setAttribute("color", new Float32BufferAttribute(warna, 3));
     this.geometri.setIndex(urut);
   }
 
-  susun(ambil: (i: number, keluar: Vector3) => void, jari: (i: number) => number) {
-    const { cincin, sisi } = this;
-    samping.set(1, 0.31, 0.17);
-    for (let i = 0; i < cincin; i++) {
-      ambil(Math.max(0, i - 1), p0);
-      ambil(Math.min(cincin - 1, i + 1), p1);
+  /** `awal` adalah arah titik pertama tiap cincin. Arahnya tidak boleh sejajar dengan jalurnya. */
+  susun(jalur: (s: number, keluar: Vector3) => void, awal: Vector3) {
+    const { cincin, miring, lingkar } = this;
+    samping.copy(awal);
+    for (let i = 0; i < cincin.length; i++) {
+      const { s, r } = cincin[i];
+      jalur(s - 0.001, p0);
+      jalur(s + 0.001, p1);
       arah.subVectors(p1, p0).normalize();
       samping.addScaledVector(arah, -samping.dot(arah)).normalize();
       silang.crossVectors(arah, samping);
-      ambil(i, titik);
-      const r = jari(i);
-      for (let j = 0; j <= sisi; j++) {
-        const s = (j / sisi) * Math.PI * 2;
-        const [c, d] = [Math.cos(s), Math.sin(s)];
-        const a = i * (sisi + 1) + j;
-        const [nx, ny, nz] = [
-          c * samping.x + d * silang.x,
-          c * samping.y + d * silang.y,
-          c * samping.z + d * silang.z,
-        ];
-        this.normal.setXYZ(a, nx, ny, nz);
-        this.posisi.setXYZ(a, titik.x + nx * r, titik.y + ny * r, titik.z + nz * r);
+      jalur(s, titik);
+      const [luar, maju] = miring[i];
+      for (let j = 0; j < lingkar.length; j++) {
+        const [c, d] = lingkar[j];
+        const a = i * lingkar.length + j;
+        const x = c * samping.x + d * silang.x;
+        const y = c * samping.y + d * silang.y;
+        const z = c * samping.z + d * silang.z;
+        this.normal.setXYZ(a, x * luar + arah.x * maju, y * luar + arah.y * maju, z * luar + arah.z * maju);
+        this.posisi.setXYZ(a, titik.x + x * r, titik.y + y * r, titik.z + z * r);
       }
     }
     this.posisi.needsUpdate = true;
@@ -141,27 +164,59 @@ class Pipa {
 /** Pipa diam dari beberapa titik kendali, dipakai untuk alis dan bulu mata. */
 function garis(kendali: Titik[], jari: [number, number, number]): BufferGeometry {
   const kurva = new CatmullRomCurve3(kendali.map((k) => new Vector3(...k)));
-  const pipa = new Pipa(12, 8);
-  pipa.susun(
-    (i, v) => kurva.getPoint(i / 11, v),
-    (i) => {
-      const t = i / 11;
-      const r = t < 0.5 ? MathUtils.lerp(jari[0], jari[1], t * 2) : MathUtils.lerp(jari[1], jari[2], t * 2 - 1);
-      return i === 0 || i === 11 ? r * 0.3 : r;
-    },
-  );
+  const panjang = kurva.getLength();
+  const cincin = Array.from({ length: 12 }, (_, i) => {
+    const t = i / 11;
+    const r = t < 0.5 ? MathUtils.lerp(jari[0], jari[1], t * 2) : MathUtils.lerp(jari[1], jari[2], t * 2 - 1);
+    return { s: t * panjang, r: i === 0 || i === 11 ? r * 0.3 : r, v: t };
+  });
+  const pipa = new Pipa(cincin, 8);
+  pipa.susun((s, v) => kurva.getPoint(MathUtils.clamp(s / panjang, 0, 1), v), new Vector3(1, 0.31, 0.17));
   return pipa.geometri;
 }
 
-/** Lengan baju: melengkung lewat siku, melebar sedikit di manset. */
+/** Cincin lengan baju dari bahu ke manset. Barisan motifnya mengikuti besar lengannya, supaya kawungnya tidak gepeng. */
+const CINCIN_LENGAN: Cincin[] = (() => {
+  const panjang = RUAS * 2;
+  /** Letak, jari-jari, dan terangnya. */
+  const bentuk: [number, number, number][] = [];
+  // Pangkalnya ditutup setengah bola.
+  for (let i = 0; i < 6; i++) {
+    const sudut = ((1 - i / 6) * Math.PI) / 2;
+    bentuk.push([-JARI_BAHU * Math.sin(sudut), JARI_BAHU * Math.cos(sudut), 0.8]);
+  }
+  // Menyusut dari bulatan bahu ke lengan atas, lalu mengecil sampai pergelangan. Bahunya teduh oleh kerudung.
+  for (let i = 0; i <= 25; i++) {
+    const s = (i / 25) * (panjang - 0.022);
+    const r = 0.037 + 0.0185 * (1 - s / panjang) + (JARI_BAHU - 0.0555) * Math.exp(-((s / 0.055) ** 2));
+    bentuk.push([s, r, MathUtils.lerp(0.8, 1, MathUtils.smoothstep(s, 0, 0.06))]);
+  }
+  // Mansetnya melebar sedikit, lalu terlipat ke dalam dan menggelap sampai menyentuh pergelangan.
+  bentuk.push([panjang - 0.01, 0.0398, 1], [panjang - 0.002, 0.0402, 1], [panjang, 0.0388, 0.95]);
+  bentuk.push([panjang - 0.002, 0.0372, 0.7], [panjang - 0.014, 0.034, 0.34], [panjang - 0.026, 0.016, 0.16]);
+  let v = 0;
+  return bentuk.map(([s, r, terang], i) => {
+    if (i > 0) {
+      const [t, q] = bentuk[i - 1];
+      v += Math.hypot(s - t, r - q) / (Math.PI * Math.max(0.02, (r + q) / 2));
+    }
+    return { s, r, v, terang };
+  });
+})();
+
+/** Lengan baju: keluar dari bahu, membelok di siku, lalu condong mengikuti arah tangannya. */
 class Lengan {
   readonly tangan: Mesh;
   readonly baju: Mesh;
-  private readonly pipa = new Pipa(CINCIN, SISI);
+  private readonly pipa = new Pipa(CINCIN_LENGAN, 18);
   private readonly kini: Tangan;
-  private readonly siku = new Vector3();
-  private readonly kendali = new Vector3();
   private readonly bahu: Vector3;
+  private readonly siku = new Vector3();
+  private readonly pergelangan = new Vector3();
+  /** Arah lengan atas, lengan bawah, dan ujung mansetnya. */
+  private readonly atas = new Vector3();
+  private readonly bawah = new Vector3();
+  private readonly ujung = new Vector3();
 
   constructor(
     /** -1 untuk tangan kanan kasir, 1 untuk tangan kiri. */
@@ -191,39 +246,42 @@ class Lengan {
     // Data sikap ditulis untuk x negatif. Tangan kiri kasir memakai cerminnya.
     if (this.sisi > 0) for (const v of Object.values(t)) v.x *= -1;
 
-    t.jari.normalize();
-    t.telapak.addScaledVector(t.jari, -t.telapak.dot(t.jari)).normalize();
-    samping.crossVectors(t.jari, t.telapak);
-    this.tangan.position.copy(t.p);
-    this.tangan.quaternion.setFromRotationMatrix(matriks.makeBasis(samping, t.jari, t.telapak));
-
-    // Siku dicari dari dua ruas yang sama panjang, menekuk ke arah `siku`.
-    const { bahu, siku, kendali } = this;
+    // Siku dicari dari dua ruas yang sama panjang, menekuk ke arah `siku`. Tangannya tidak boleh lebih jauh dari lengannya.
+    const { bahu, siku, pergelangan, atas, bawah, ujung } = this;
     arah.subVectors(t.p, bahu);
     const jarak = Math.min(arah.length(), RUAS * 1.98);
     arah.normalize();
-    const tinggi = Math.sqrt(Math.max(0, RUAS * RUAS - (jarak / 2) ** 2));
-    siku.copy(t.siku).addScaledVector(arah, -t.siku.dot(arah)).normalize().multiplyScalar(tinggi);
-    siku.addScaledVector(bahu, 0.5).addScaledVector(t.p, 0.5);
-    kendali.copy(siku).multiplyScalar(2).addScaledVector(bahu, -0.5).addScaledVector(t.p, -0.5);
+    pergelangan.copy(bahu).addScaledVector(arah, jarak);
+    t.siku.addScaledVector(arah, -t.siku.dot(arah)).normalize();
+    siku.copy(bahu).addScaledVector(arah, jarak / 2).addScaledVector(t.siku, Math.sqrt(RUAS * RUAS - (jarak / 2) ** 2));
+    atas.subVectors(siku, bahu).normalize();
+    bawah.subVectors(pergelangan, siku).normalize();
 
-    const akhir = CINCIN - 1;
-    this.pipa.susun(
-      (i, v) => {
-        const u = Math.min(1, i / (akhir - 1));
-        const w = 1 - u;
-        v.set(0, 0, 0)
-          .addScaledVector(bahu, w * w)
-          .addScaledVector(kendali, 2 * w * u)
-          .addScaledVector(t.p, u * u);
-      },
-      (i) => {
-        if (i === akhir) return 0.021;
-        const u = i / (akhir - 1);
-        return MathUtils.lerp(0.056, 0.038, u ** 0.8) + (u > 0.9 ? 0.006 : 0);
-      },
-    );
+    t.jari.normalize();
+    t.telapak.addScaledVector(t.jari, -t.telapak.dot(t.jari)).normalize();
+    samping.crossVectors(t.jari, t.telapak);
+    this.tangan.position.copy(pergelangan);
+    this.tangan.quaternion.setFromRotationMatrix(matriks.makeBasis(samping, t.jari, t.telapak));
+
+    // Lipatan pergelangan dibagi dua: separuh di lengan baju, separuh di tangannya.
+    ujung.addVectors(bawah, t.jari).normalize();
+    // Tegak lurus bidang sikunya, jadi motifnya tidak terpuntir saat lengannya bergerak.
+    this.pipa.susun(this.jalur, arah.cross(t.siku).clone());
   }
+
+  /** Titik di tengah lengan baju, `s` meter dari bahu. */
+  private readonly jalur = (s: number, v: Vector3) => {
+    const { bahu, siku, pergelangan, atas, bawah, ujung } = this;
+    if (s < RUAS - BELOK) v.copy(bahu).addScaledVector(atas, s);
+    else if (s < RUAS + BELOK) {
+      const t = (s - RUAS + BELOK) / (2 * BELOK);
+      v.copy(siku).addScaledVector(atas, -BELOK * (1 - t) ** 2).addScaledVector(bawah, BELOK * t * t);
+    } else {
+      const t = Math.max(0, (s - RUAS * 2) / GELANG + 1);
+      const sisa = Math.max(GELANG, RUAS * 2 - s) * (t > 0 ? (1 - t) ** 2 * (1 + t) : 1);
+      v.copy(pergelangan).addScaledVector(bawah, -sisa).addScaledVector(ujung, -GELANG * (1 - t) * t * t);
+    }
+  };
 
   buang() {
     this.pipa.geometri.dispose();
@@ -317,8 +375,7 @@ export class BonekaKasir {
     );
     const dalaman = this.simpan(new MeshStandardMaterial({ color: "#fbeee6", vertexColors: true, roughness: 0.9 }));
     const motif = this.simpan(batik());
-    const baju = this.simpan(new MeshStandardMaterial({ map: motif, roughness: 0.85 }));
-    const badan = this.simpan(new MeshStandardMaterial({ map: motif, vertexColors: true, roughness: 0.85 }));
+    const baju = this.simpan(new MeshStandardMaterial({ map: motif, vertexColors: true, roughness: 0.85 }));
     const celemek = this.simpan(new MeshStandardMaterial({ color: "#1d6a53", vertexColors: true, roughness: 0.8 }));
     const gelap = this.simpan(new MeshStandardMaterial({ color: "#1b0f0a", roughness: 0.07 }));
     const rambut = this.simpan(new MeshStandardMaterial({ color: "#2a1712", roughness: 0.7 }));
@@ -337,7 +394,7 @@ export class BonekaKasir {
     akarTulang.updateMatrixWorld(true);
     kerudung.bind(new Skeleton([akarTulang, kepala]));
     kerudung.frustumCulled = false;
-    tubuh.add(kerudung, new Mesh(petaDepan(bagian.badan), badan), new Mesh(bagian.celemek, celemek));
+    tubuh.add(kerudung, new Mesh(petaKeliling(bagian.badan), baju), new Mesh(bagian.celemek, celemek));
 
     const isiKepala = new Group();
     isiKepala.position.y = -LEHER;
@@ -387,7 +444,7 @@ export class BonekaKasir {
     }
     isiKepala.add(bros);
 
-    const label = this.simpan(uvPenuh(kotak(0.062, 0.026, 0.004, 0.002)));
+    const label = this.simpan(uvPenuh(kotakGambar(0.062, 0.026, 0.004, 0.002)));
     const muka = this.simpan(tulisan(["Kasir"], { l: 256, t: 108, ukuran: 0.6, latar: "#f4f6ef", bulat: 14 }));
     const plat = new Mesh(label, this.simpan(new MeshStandardMaterial({ map: muka, roughness: 0.3 })));
     plat.position.set(0.058, 1.075, 0.1235);
@@ -398,10 +455,10 @@ export class BonekaKasir {
     this.kiri = new Lengan(1, bagian.tangan, kulit, baju);
     tubuh.add(this.kanan.baju, this.kanan.tangan, this.kiri.baju, this.kiri.tangan);
 
-    // Pena hanya terlihat saat menulis nota.
+    // Pena hanya terlihat saat menulis nota. Terjepit di antara jempol dan telunjuk, ujungnya menyentuh kertas.
     this.pena = new Mesh(this.simpan(garis([[0, -0.05, 0], [0, 0.03, 0], [0, 0.085, 0]], [0.0016, 0.004, 0.004])), kuning);
-    this.pena.position.set(0.026, 0.07, 0.022);
-    this.pena.rotation.set(2.5, 0, 0.35);
+    this.pena.position.set(-0.0254, 0.1164, 0.0207);
+    this.pena.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(-0.46, -0.732, -0.502).normalize());
     this.kanan.tangan.add(this.pena);
 
     this.akar.traverse((o) => {
@@ -493,7 +550,8 @@ function beriBobot(geometri: BufferGeometry): BufferGeometry {
   const tulang = new Uint16Array(p.count * 4);
   const bobot = new Float32Array(p.count * 4);
   for (let i = 0; i < p.count; i++) {
-    const w = MathUtils.smoothstep(p.getY(i), 1.235, 1.42);
+    // Kain yang terletak di bahu tidak ikut menoleh, supaya bahunya tidak tersingkap.
+    const w = MathUtils.smoothstep(p.getY(i), 1.275, 1.42);
     tulang.set([0, 1, 0, 0], i * 4);
     bobot.set([1 - w, w, 0, 0], i * 4);
   }
@@ -502,11 +560,17 @@ function beriBobot(geometri: BufferGeometry): BufferGeometry {
   return geometri;
 }
 
-/** Motif baju di badan dipetakan lurus dari depan. */
-function petaDepan(geometri: BufferGeometry): BufferGeometry {
+/**
+ * Motif baju mengelilingi badan, seukuran motif di lengannya. Dilihat dari atas, badannya lonjong selebar 0,34 m dan
+ * setebal 0,17 m. Kedua angka di `u` membuat motifnya sama besar di depan dan di sisinya.
+ */
+function petaKeliling(geometri: BufferGeometry): BufferGeometry {
   const p = geometri.getAttribute("position");
   const uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) uv.set([p.getX(i) * 6, p.getY(i) * 6], i * 2);
+  for (let i = 0; i < p.count; i++) {
+    const sudut = Math.atan2(p.getX(i) / 0.17, p.getZ(i) / 0.085);
+    uv.set([sudut * 0.786 + Math.sin(sudut * 2) * 0.117, p.getY(i) * 6], i * 2);
+  }
   geometri.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   return geometri;
 }

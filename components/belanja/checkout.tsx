@@ -98,7 +98,7 @@ function Formulir({ baris }: { baris: Baris[] }) {
       className="grid items-start gap-4 min-[80rem]:grid-cols-[17.5rem_1fr]"
     >
       <input type="hidden" name="items" value={JSON.stringify(baris.map(({ slug, qty }) => ({ slug, qty })))} />
-      <Nota baris={baris} total={total} />
+      <Nota baris={baris} total={total} dikirim={!diambil} />
 
       <div className="plat space-y-4 px-5 py-5 sm:px-6">
         <h2 className="font-judul text-2xl leading-tight text-pandan-800">Data pesanan</h2>
@@ -174,7 +174,7 @@ function Formulir({ baris }: { baris: Baris[] }) {
   );
 }
 
-function Nota({ baris, total }: { baris: Baris[]; total: number }) {
+function Nota({ baris, total, dikirim }: { baris: Baris[]; total: number; dikirim: boolean }) {
   const ubah = useKeranjang((s) => s.ubah);
   return (
     <div className="nota space-y-3 px-5 pt-7 pb-8">
@@ -215,10 +215,12 @@ function Nota({ baris, total }: { baris: Baris[]; total: number }) {
         <span className="font-semibold">Total</span>
         <span className="font-judul text-2xl tabular-nums">{rupiah(total)}</span>
       </p>
-      <p className="text-sm">
-        {toko.contoh && "Harga masih contoh. "}
-        Ongkos kirim belum termasuk.
-      </p>
+      {(toko.contoh || dikirim) && (
+        <p className="text-sm">
+          {toko.contoh && "Harga masih contoh. "}
+          {dikirim && "Ongkos kirim belum termasuk."}
+        </p>
+      )}
     </div>
   );
 }

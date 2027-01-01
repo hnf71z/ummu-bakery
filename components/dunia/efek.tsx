@@ -9,13 +9,25 @@ import {
   VignetteEffect,
 } from "postprocessing";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { HalfFloatType, Material, type Group, type PerspectiveCamera, type Points } from "three";
+import {
+  HalfFloatType,
+  Material,
+  RGBFormat,
+  UnsignedInt101111Type,
+  type Group,
+  type Mesh,
+  type PerspectiveCamera,
+  type Points,
+  type WebGLRenderer,
+} from "three";
 import { PenjagaBayangan } from "./bayangan";
+import { Irama } from "./irama";
 import { Kabut } from "./kabut";
 import { useAdegan } from "./keadaan";
 import type { Matahari } from "./matahari";
 import type { Pantulan } from "./pantulan";
 import { napas, panaskan, rakitLayar } from "./pemanasan";
+import { Pengintip } from "./pengintip";
 import { PotretRuang } from "./potret";
 import { ARAH_MATAHARI } from "./tata";
 
@@ -26,15 +38,29 @@ export type Mutu = 0 | 1 | 2;
  * menyiapkan semua bahan dari awal, dan halamannya membeku beberapa detik justru di perangkat yang lambat.
  */
 export const PENGATURAN = [
-  { dpr: 1, bayangan: 1024, langkah: 10, debu: 90 },
-  { dpr: 1.5, bayangan: 1024, langkah: 16, debu: 140 },
-  { dpr: 1.75, bayangan: 2048, langkah: 26, debu: 220 },
+  { bayangan: 1024, langkah: 10, debu: 90 },
+  { bayangan: 1024, langkah: 16, debu: 140 },
+  { bayangan: 2048, langkah: 26, debu: 220 },
 ] as const;
-/** Penghalus tepi menentukan jenis kanvas, jadi dipilih menurut mutu awal dan tidak ikut turun. */
-const PENGHALUS = [0, 2, 4] as const;
+/**
+ * Penghalus tepi menentukan jenis kanvas, jadi dipilih menurut mutu awal dan tidak ikut turun. Di layar yang rapat
+ * titiknya, dua contoh per titik sudah tidak bisa dibedakan dari empat, dan jauh lebih ringan.
+ */
+const penghalusTepi = (mutu: Mutu) => (mutu === 0 ? 0 : mutu === 2 && devicePixelRatio < 1.5 ? 4 : 2);
 
-/** Titik kanvas per titik layar, paling banyak. Laptop di mutu hemat dikurangi lagi, karena penghalusnya tetap penuh. */
-export const ketajaman = (mutu: Mutu, awal: Mutu) => (mutu === 0 && awal === 2 ? 0.85 : PENGATURAN[mutu].dpr);
+/**
+ * Titik kanvas per titik layar, paling banyak. Di atas 1,5 bedanya tidak terlihat, padahal bebannya bertambah sepertiga.
+ * Laptop yang mutunya turun dikurangi lebih jauh, karena layarnya jauh lebih besar daripada layar HP.
+ */
+export const ketajaman = (mutu: Mutu, awal: Mutu) => (awal === 2 ? [0.85, 1.2, 1.5] : [1, 1.5, 1.5])[mutu];
+
+/** Bisakah kartu grafis memakai warna 11 bit tanpa kanal alfa bersama penghalus tepi sebanyak `contoh`? */
+function bisaRingkas(gl: WebGLRenderer, contoh: number): boolean {
+  if (!gl.extensions.has("EXT_color_buffer_float")) return false;
+  const c = gl.getContext() as WebGL2RenderingContext;
+  const bisa = c.getInternalformatParameter(c.RENDERBUFFER, c.R11F_G11F_B10F, c.SAMPLES) as Int32Array | null;
+  return (bisa?.[0] ?? 0) >= contoh;
+}
 
 type Props = {
   matahari: Matahari;
@@ -51,8 +77,10 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
   const { gl, scene, camera, size } = useThree();
   const dpr = useThree((s) => s.viewport.dpr);
   const alat = useRef<Alat | null>(null);
-  const [penghalus] = useState(() => PENGHALUS[mutu]);
+  const [penghalus] = useState(() => penghalusTepi(mutu));
   const [bayangan] = useState(() => new PenjagaBayangan());
+  const [pengintip] = useState(() => new Pengintip());
+  const [irama] = useState(() => new Irama());
 
   useEffect(() => {
     // Kanvas ini baru saja dicabut kartu grafis. Panggung menggantinya begitu kabarnya sampai.
@@ -67,7 +95,10 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
       luminanceSmoothing: 0.6,
       mipmapBlur: true,
       radius: 0.72,
+      levels: 7,
     });
+    // Cahaya yang menyebar itu kabur, jadi cukup dihitung di separuh ukuran layar.
+    bloom.luminancePass.resolution.scale = 0.5;
     const akhir = new EffectPass(
       camera,
       kabut,
@@ -78,6 +109,12 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
     // Menghapus garis-garis halus di dinding yang gradasinya tipis.
     akhir.dithering = true;
     composer.addPass(akhir);
+    // Warna tanpa kanal alfa memakai separuh memori, dan kartu grafis menghabiskan banyak waktu untuk memindahkannya.
+    // Dipasang setelah addPass, karena tiap pass meniru jenis kanvas ini tanpa ikut mengganti formatnya.
+    if (bisaRingkas(gl, penghalus)) {
+      composer.inputBuffer.texture.format = RGBFormat;
+      composer.inputBuffer.texture.type = UnsignedInt101111Type;
+    }
     pantulan.samakan(composer.inputBuffer);
     alat.current = { composer, kabut, bloom, akhir };
     return () => {
@@ -87,24 +124,38 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
   }, [gl, scene, camera, matahari, pantulan, penghalus]);
 
   useEffect(() => {
-    alat.current?.composer.setSize(size.width, size.height, false);
+    if (alat.current) {
+      const { composer, bloom } = alat.current;
+      composer.setSize(size.width, size.height, false);
+      const { width, height } = bloom.luminancePass.resolution;
+      bloom.mipmapBlurPass.setSize(width, height);
+    }
     pantulan.setSize(size.width * Math.min(dpr, 1.25), size.height * Math.min(dpr, 1.25));
   }, [size, dpr, pantulan]);
+
+  useEffect(() => {
+    const karpet = lantaiRef.current?.getObjectByName("karpet");
+    if (karpet) pengintip.pasang(karpet as Mesh, camera);
+  }, [pengintip, lantaiRef, camera]);
 
   const terakit = useCahayaRuang(matahari, alat);
 
   useFrame((s, delta) => {
     const a = alat.current;
     if (!a || !terakit.current) return;
+    const lewat = irama.lewat(s, delta);
+    if (lewat === 0) return;
     s.scene.updateMatrixWorld();
     if (bayangan.berubah(s.scene)) s.gl.shadowMap.needsUpdate = true;
     pantulan.nyalakan(mutu === 2);
-    if (mutu === 2) {
+    if (mutu === 2) pengintip.perbarui(s.gl);
+    // Di depan etalase dan meja kasir, lantai hanya terlihat di celah sempit. Di sana cukup pantulan yang terakhir.
+    if (mutu === 2 && pengintip.tampak) {
       const sembunyi = [lantaiRef.current, debuRef.current].filter((o) => o !== null);
       pantulan.render(s.gl, s.scene, s.camera as PerspectiveCamera, sembunyi);
     }
-    a.kabut.siapkan(Math.min(delta, 0.05), PENGATURAN[mutu].langkah);
-    a.composer.render(delta);
+    a.kabut.siapkan(Math.min(lewat, 0.05), PENGATURAN[mutu].langkah);
+    a.composer.render(lewat);
   }, 1);
 
   return null;

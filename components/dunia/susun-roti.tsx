@@ -1,37 +1,72 @@
 import type { ThreeEvent } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import { Euler, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
-import { namaRoti, type Aset, type NamaRoti } from "./aset";
+import { slugModel } from "@/lib/model";
+import type { Aset } from "./aset";
 import { useBahan } from "./bahan";
+import { namaRoti, slugRoti, type NamaRoti } from "./berkas";
 import { useAdegan, type SlugModel } from "./keadaan";
 import { URUTAN } from "./tata";
 
 export type LetakRoti = Record<NamaRoti, Matrix4[]>;
-export const slugRoti = (nama: NamaRoti): SlugModel => (nama === "croissant" ? "croissant" : "brownies");
 
-/** Tinggi pusat tiap model saat menempel di alas, dibanding lebarnya. */
-const ALAS: Record<NamaRoti, number> = { croissant: 0.36, "brownies-bola": 0.34, "brownies-panjang": 0.158 };
-/** Roti di foto terletak miring. Putaran ini membuatnya sejajar dengan alas. */
-export const REBAH: Record<NamaRoti, number> = { croissant: 0.56, "brownies-bola": 0.08, "brownies-panjang": -0.52 };
+export const perProduk = <T,>(buat: (slug: SlugModel) => T) =>
+  Object.fromEntries(slugModel.map((slug) => [slug, buat(slug)])) as Record<SlugModel, T>;
+
+/** Nama di papan kecil etalase dan rak. */
+export const NAMA_PRODUK: Record<SlugModel, string> = {
+  croissant: "Croissant",
+  brownies: "Brownies",
+  "bun-keju-stroberi": "Bun Keju Stroberi",
+  "cookie-cokelat": "Cookie Cokelat",
+};
+
+/**
+ * `alas` adalah tinggi pusat model saat menempel di alas, dibanding lebarnya.
+ * Roti di foto terletak miring, dan `rebah` membuatnya sejajar dengan alas. Roti yang dasarnya `rata` duduk di alasnya,
+ * jadi tidak disandarkan.
+ */
+type Berdiri = { alas: number; rebah: number; rata?: boolean };
+/**
+ * Roti bulat pipih, isinya di muka atas. `tepi` dan `tebal` adalah jarak pusat ke bibir bawahnya, dibanding lebarnya.
+ * Rotinya direbahkan sejauh `tengadah` supaya isinya terlihat dari tempat pembeli berdiri. `ragam` adalah besar
+ * putaran di porosnya sendiri, supaya roti yang bersebelahan tidak kembar.
+ */
+type Pipih = { tepi: number; tebal: number; tengadah: number; ragam: number };
+const BENTUK: Record<NamaRoti, Berdiri | Pipih> = {
+  croissant: { alas: 0.36, rebah: 0.56 },
+  "brownies-bola": { alas: 0.326, rebah: 0, rata: true },
+  "bun-keju-stroberi": { tepi: 0.4, tebal: 0.18, tengadah: 0.25, ragam: 5 },
+  "cookie-cokelat": { tepi: 0.445, tebal: 0.112, tengadah: 0.55, ragam: 16 },
+};
 
 /**
  * Matriks satu roti di atas alas. `hadap` adalah arah muka roti (0 menghadap pintu),
- * `rebah` seberapa jauh mukanya menengadah.
+ * `rebah` seberapa jauh mukanya menengadah, dan `lereng` seberapa miring papannya ke arah muka roti.
+ * Roti yang `tegak` direbahkan persis sejauh `rebah`, apa pun bentuknya.
  */
 export function letakkan(
   nama: NamaRoti,
   [x, y, z]: [number, number, number],
   lebar: number,
-  { hadap = 0, rebah = 0.4, putar = 0 } = {},
+  { hadap = 0, rebah = 0.4, putar = 0, lereng = 0, tegak = false } = {},
 ): Matrix4 {
-  const q = new Quaternion()
-    .setFromEuler(new Euler(0, hadap, 0))
-    .multiply(new Quaternion().setFromEuler(new Euler(-rebah, 0, 0)))
-    .multiply(new Quaternion().setFromEuler(new Euler(0, putar, REBAH[nama], "YXZ")));
-  return new Matrix4().compose(new Vector3(x, y + lebar * ALAS[nama], z), q, new Vector3(lebar, lebar, lebar));
+  const b = BENTUK[nama];
+  const q = new Quaternion();
+  let alas: number;
+  if ("tengadah" in b) {
+    const miring = tegak ? rebah : rebah + b.tengadah;
+    alas = b.tepi * Math.cos(miring) + b.tebal * Math.sin(miring);
+    q.setFromEuler(new Euler(-miring, hadap, putar * b.ragam, "YXZ"));
+  } else {
+    alas = b.alas;
+    q.setFromEuler(new Euler(b.rata && !tegak ? lereng : -rebah, hadap, 0, "YXZ"));
+    q.multiply(new Quaternion().setFromEuler(new Euler(0, putar, b.rebah, "YXZ")));
+  }
+  return new Matrix4().compose(new Vector3(x, y + lebar * alas, z), q, new Vector3(lebar, lebar, lebar));
 }
 
-export const letakKosong = (): LetakRoti => ({ croissant: [], "brownies-bola": [], "brownies-panjang": [] });
+export const letakKosong = () => Object.fromEntries(namaRoti.map((n) => [n, []])) as unknown as LetakRoti;
 
 /** Yang terjadi saat sebuah roti ditekan. Roti yang sedang tidak dijual tidak ada di sini, jadi hanya pajangan. */
 export type Pilihan = Partial<Record<SlugModel, () => void>>;

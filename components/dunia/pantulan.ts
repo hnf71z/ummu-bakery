@@ -37,12 +37,14 @@ export class Pantulan {
     if (kedalaman) kedalaman.renderTarget = null;
     this.sasaran.dispose();
     this.sasaran.samples = kanvasUtama.samples;
+    this.sasaran.texture.format = kanvasUtama.texture.format;
+    this.sasaran.texture.type = kanvasUtama.texture.type;
     this.sasaran.depthTexture = kedalaman;
     this.sasaran.resolveDepthBuffer = false;
   }
 
   setSize(lebar: number, tinggi: number) {
-    this.sasaran.setSize(Math.max(1, Math.round(lebar / 2)), Math.max(1, Math.round(tinggi / 2)));
+    this.sasaran.setSize(Math.max(1, Math.round(lebar / 4)), Math.max(1, Math.round(tinggi / 4)));
   }
 
   nyalakan(nyala: boolean) {
@@ -99,8 +101,8 @@ export class Pantulan {
             vec2 miring = fract(sin(vec2(dot(keping, vec2(12.9, 78.2)), dot(keping, vec2(39.3, 11.1)))) * 43758.5) - 0.5;
             vec2 u = vPantul.xy / vPantul.w + miring * vec2(0.012, 0.02);
             float pandang = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
-            float fresnel = 0.05 + 0.75 * pow(pandang, 3.2);
-            outgoingLight += textureLod(pantulan, u, 1.6).rgb * fresnel * kuatPantulan;
+            float fresnel = 0.03 + 0.4 * pow(pandang, 3.6);
+            outgoingLight += textureLod(pantulan, u, 0.6).rgb * fresnel * kuatPantulan;
           }
           #include <opaque_fragment>`,
         );

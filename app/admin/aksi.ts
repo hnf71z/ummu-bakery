@@ -8,6 +8,7 @@ import type { Pesanan, StatusPesanan } from "@/lib/jenis";
 import { catatPesanan } from "@/lib/pesanan";
 import { pakaiSupabase } from "@/lib/supabase/konfigurasi";
 import { supabaseSesi } from "@/lib/supabase/sesi";
+import { susunSaran } from "@/lib/susun-saran";
 import { skemaCatat, skemaProduk, skemaStatus, type IsianCatat, type MasukanProduk } from "@/lib/validasi";
 
 /** Pesan galat, atau null kalau berhasil. */
@@ -58,6 +59,15 @@ export async function simpanCatatan(isian: IsianCatat): Promise<HasilCatat> {
   if ("galat" in hasil) return { galat: {}, umum: hasil.galat };
   segarkan();
   return { pesanan: { id: hasil.id, nama_pelanggan: cek.data.nama, no_hp: cek.data.no_hp, total: hasil.total } };
+}
+
+/** Menghubungi AI, jadi hanya dijalankan saat admin menekan tombolnya. */
+export async function perbaruiSaran(): Promise<HasilAksi> {
+  const tolak = await tolakAksi();
+  if (tolak) return tolak;
+  const galat = await susunSaran();
+  if (!galat) refresh();
+  return galat;
 }
 
 export type HasilMasuk = { email: string; galat: string } | null;

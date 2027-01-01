@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { punyaModel, slugModel } from "@/lib/model";
+import { pesanAwal } from "./berkas";
 import { laju, useAdegan, type SlugModel } from "./keadaan";
 import { pasangSuara } from "./lagu";
 
@@ -111,6 +112,10 @@ export function Panggung({ harga }: Props) {
   useEffect(pasangSuara, []);
   useEffect(() => {
     if (dukung === false) gagal();
+    if (!dukung) return;
+    // Halaman menyebutkan stasiunnya setelah efek ini, jadi pesanannya menunggu satu putaran.
+    const tunda = setTimeout(() => pesanAwal(useAdegan.getState().stasiun), 0);
+    return () => clearTimeout(tunda);
   }, [dukung]);
 
   /** `harga` hanya memuat produk yang aktif, jadi roti yang sedang tidak dijual tidak bisa ditekan. */

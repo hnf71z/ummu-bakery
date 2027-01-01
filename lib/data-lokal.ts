@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Pesanan, Produk, StatusPesanan } from "./jenis";
 import { produkContoh } from "./produk-contoh";
+import type { SaranTersimpan } from "./saran";
 import { tanggalWib } from "./tanggal";
 
 /** Penyimpanan sementara untuk mencoba alur pesanan di komputer sendiri, sebelum Supabase diatur. */
@@ -43,6 +44,13 @@ export const produkLokal = () => baca<Produk[]>("produk.json", produkContoh);
 export async function bacaLokal(): Promise<Isi> {
   const [pesanan, produk] = await Promise.all([baca<Pesanan[]>("pesanan.json", []), produkLokal()]);
   return { pesanan: pesanan.map(lengkapi), produk: structuredClone(produk) };
+}
+
+export const saranLokal = () => baca<SaranTersimpan | null>("saran.json", null);
+
+export async function simpanSaranLokal(saran: SaranTersimpan) {
+  await mkdir(folder, { recursive: true });
+  await tulis("saran.json", saran);
 }
 
 let antrean: Promise<unknown> = Promise.resolve();

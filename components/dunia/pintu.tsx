@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { BoxGeometry, MathUtils, MeshStandardMaterial, PlaneGeometry, type BufferGeometry, type Group } from "three";
 import { toko } from "@/lib/toko";
 import { useBahan } from "./bahan";
-import { batang, gabung, kotak, putar, rusuk, taruh } from "./geometri";
+import { batang, gabung, kotak, kotakGambar, putar, rusuk, taruh } from "./geometri";
 import { laju } from "./keadaan";
 import { lidahMertua, POT } from "./tanaman";
 import { PINTU, RUANG } from "./tata";
@@ -90,12 +90,12 @@ function buatBentuk() {
       taruh(new PlaneGeometry(LUAR.kanan - LUAR.kiri, 7), [(LUAR.kanan + LUAR.kiri) / 2, -0.002, RUANG.depan + 3.5], [-Math.PI / 2]),
       taruh(kotak(PINTU.l + 0.3, 0.05, 0.34, 0.012), [PINTU.x, 0, MUKA + 0.04]),
     ]),
-    papan: taruh(kotak(PAPAN.l, PAPAN.t, 0.035, 0.015), [PINTU.x, PAPAN.y, MUKA + 0.03]),
+    papan: taruh(kotakGambar(PAPAN.l, PAPAN.t, 0.035, 0.015), [PINTU.x, PAPAN.y, MUKA + 0.03]),
     mukaPapan: taruh(new PlaneGeometry(PAPAN.l - 0.03, PAPAN.t - 0.03), [PINTU.x, PAPAN.y, MUKA + 0.0485]),
     pot: gabung(POT_DEPAN.map((p) => taruh(putar(POT, 30), p))),
     daun: lidahMertua(POT_DEPAN.map(([x, , z]) => [x, 0.24, z])),
     ...daunPintu(),
-    buka: taruh(kotak(0.3, 0.14, 0.012, 0.006), [0, 0, 0]),
+    buka: taruh(kotakGambar(0.3, 0.14, 0.012, 0.006), [0, 0, 0]),
     mukaBuka: new PlaneGeometry(0.29, 0.13).translate(0, 0, 0.0068),
     tali: gabung([rusuk([-0.1, 0.07, 0], [0, 0.17, 0], 0.0022, 6), rusuk([0.1, 0.07, 0], [0, 0.17, 0], 0.0022, 6)]),
   };

@@ -1,14 +1,15 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Euler, MathUtils, Quaternion, Vector3, type Group, type InstancedMesh } from "three";
-import { muatRinci, namaRoti, rinci, type Aset, type NamaRoti } from "./aset";
+import { antreRinci, muatRinci, rinci, type Aset } from "./aset";
 import { useBahan } from "./bahan";
-import { TEMPAT } from "./etalase";
+import { namaRoti, slugRoti, type NamaRoti } from "./berkas";
+import { tempat } from "./etalase";
 import { laju, useAdegan } from "./keadaan";
 import { layarTegak } from "./bingkai";
 import { sedangDiisi } from "./perjalanan";
-import { letakkan, slugRoti } from "./susun-roti";
-import { URUTAN } from "./tata";
+import { letakkan } from "./susun-roti";
+import { URUTAN, type Stasiun } from "./tata";
 
 /** Letak roti saat dipajang di depan kamera: posisi, putaran (radian, urutan YXZ), dan lebar dalam meter. */
 type Pajang = { p: [number, number, number]; r: [number, number, number]; s: number };
@@ -19,12 +20,16 @@ const PAJANG: Record<NamaRoti, { mendatar: Pajang; tegak: Pajang }> = {
     tegak: { p: [-0.72, 1.2, -4.0], r: [0.16, 0.05, 0.48], s: 0.4 },
   },
   "brownies-bola": {
-    mendatar: { p: [-0.33, 1.23, -3.9], r: [0.24, 0.26, 0.06], s: 0.46 },
-    tegak: { p: [-0.74, 1.2, -4.0], r: [0.24, 0.1, 0.06], s: 0.4 },
+    mendatar: { p: [-0.33, 1.17, -3.9], r: [0.24, 0.26, 0.03], s: 0.46 },
+    tegak: { p: [-0.72, 1.2, -4.0], r: [0.24, 0.1, 0.03], s: 0.4 },
   },
-  "brownies-panjang": {
-    mendatar: { p: [-0.3, 0.94, -3.8], r: [0.5, 0.06, -0.44], s: 0.36 },
-    tegak: { p: [-0.72, 0.99, -3.9], r: [0.5, -0.08, -0.46], s: 0.31 },
+  "bun-keju-stroberi": {
+    mendatar: { p: [-0.33, 1.15, -3.9], r: [-0.62, 0.2, 0], s: 0.48 },
+    tegak: { p: [-0.72, 1.17, -4.0], r: [-0.62, 0.05, 0], s: 0.42 },
+  },
+  "cookie-cokelat": {
+    mendatar: { p: [-0.33, 1.15, -3.9], r: [-0.5, 0.2, 0], s: 0.46 },
+    tegak: { p: [-0.72, 1.17, -4.0], r: [-0.5, 0.05, 0], s: 0.4 },
   },
 };
 
@@ -43,21 +48,25 @@ const p = new Vector3();
 const q = new Quaternion();
 const e = new Euler(0, 0, 0, "YXZ");
 
+/** Dari tempat ini rotinya belum bisa didekati, jadi model rincinya belum perlu diunduh. */
+const JAUH: Stasiun[] = ["pintu", "meja", "selesai"];
+
 /** Model rinci sebuah roti. Selama belum terunduh, atau kalau unduhannya gagal, rotinya memakai model ringan. */
 function useRinci(nama: NamaRoti) {
-  const siap = useAdegan((s) => s.status === "siap");
+  const perlu = useAdegan((s) => s.status === "siap" && !JAUH.includes(s.stasiun));
+  const didatangi = useAdegan((s) => s.stasiun === slugRoti(nama));
   const [isi, setIsi] = useState(() => rinci.get(nama));
   useEffect(() => {
-    if (!siap || isi) return;
+    if (!perlu || isi) return;
     let batal = false;
-    muatRinci(nama).then(
+    (didatangi ? muatRinci : antreRinci)(nama).then(
       (hasil) => !batal && setIsi(hasil),
       () => {},
     );
     return () => {
       batal = true;
     };
-  }, [siap, isi, nama]);
+  }, [perlu, didatangi, isi, nama]);
   return isi;
 }
 
@@ -73,10 +82,10 @@ function RotiPilihan({ nama, aset, irama }: Props) {
   const jauh = useRef<InstancedMesh>(null);
 
   const rak = useMemo(() => {
-    const tempat = TEMPAT[nama];
+    const { p: titik, lebar } = tempat(nama);
     const [pos, putar, skala] = [new Vector3(), new Quaternion(), new Vector3()];
-    letakkan(nama, tempat.p, tempat.lebar, { rebah: 0.42 }).decompose(pos, putar, skala);
-    return { p: pos, q: putar, s: tempat.lebar };
+    letakkan(nama, titik, lebar, { rebah: 0.42 }).decompose(pos, putar, skala);
+    return { p: pos, q: putar, s: lebar };
   }, [nama]);
 
   /** `mulai` false sampai frame pertama, supaya roti di alamat yang dibuka langsung sudah berada di depan. */
@@ -152,7 +161,7 @@ function RotiPilihan({ nama, aset, irama }: Props) {
         {isi?.map((b, i) => (
           <instancedMesh
             key={i}
-            args={[b.geometri, bahan[b.bola ? "bola" : nama], 1]}
+            args={[b.geometri, bahan[b.bahan], 1]}
             renderOrder={URUTAN.roti}
             castShadow
             receiveShadow

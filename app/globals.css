@@ -53,6 +53,9 @@
 /* HP yang dipegang mendatar. */
 @custom-variant pendek (@media (max-height: 30rem));
 
+/* Jarak antarloyang di etalase cukup untuk nama dan harga dalam satu baris. */
+@custom-variant luas (@media (min-width: 60rem) and (min-height: 38rem) and (min-aspect-ratio: 19/20));
+
 @media (max-height: 30rem) {
   :root {
     --tinggi-kepala: 5.5rem;
@@ -155,11 +158,14 @@
 @utility balon-kiri {
   @media (min-aspect-ratio: 19/20) {
     &::after {
+      /* Panah simetris, terpusat di tepi lurus balon. Pangkalnya menumpuk ke dalam badan supaya tanpa celah. */
       top: auto;
       right: auto;
-      bottom: 0.875rem;
-      left: -1.5rem;
-      clip-path: polygon(100% 0, 100% 100%, 0 70%);
+      bottom: calc(50% - 0.8rem);
+      left: -1.35rem;
+      width: 1.85rem;
+      height: 1.6rem;
+      clip-path: polygon(100% 0, 100% 100%, 0 50%);
     }
   }
 }
@@ -451,6 +457,9 @@
   --chart-3-foreground: #ffffff;
   --chart-4-foreground: #ffffff;
   --chart-lain-foreground: #062019;
+  --sorotan: #0f4637;
+  --sorotan-foreground: #f4f6ef;
+  --sorotan-redup: #c9dcd1;
 }
 
 .dark {
@@ -510,6 +519,9 @@
   --chart-3-foreground: #062019;
   --chart-4-foreground: #062019;
   --chart-lain-foreground: #062019;
+  --sorotan: #1a4e3d;
+  --sorotan-foreground: #eaf1e6;
+  --sorotan-redup: #bad2c6;
 }
 
 @theme inline {
@@ -569,9 +581,41 @@
   --color-chart-3-foreground: var(--chart-3-foreground);
   --color-chart-4-foreground: var(--chart-4-foreground);
   --color-chart-lain-foreground: var(--chart-lain-foreground);
+  --color-sorotan: var(--sorotan);
+  --color-sorotan-foreground: var(--sorotan-foreground);
+  --color-sorotan-redup: var(--sorotan-redup);
   --radius-kartu: 0.875rem;
   --shadow-kartu: 0 1px 2px rgb(6 32 25 / 0.06);
   --shadow-melayang: 0 10px 24px -4px rgb(6 32 25 / 0.2), 0 2px 6px rgb(6 32 25 / 0.1);
+}
+
+/* Halaman masuk selalu hijau dan kuning, apa pun tema dashboardnya. Teksnya di atas hijau, isiannya putih. */
+[data-pintu] {
+  color-scheme: light;
+  --card: #ffffff;
+  --input: #ffffff;
+  --ring: #f7b93e;
+  --muted: #1e4c3c;
+  --muted-foreground: #c9dcd1;
+  --destructive: #96263f;
+  --destructive-soft: #fde4e8;
+  --sidebar: #0b3327;
+  --sidebar-tile: #1b5a45;
+
+  /* Formulirnya pindah ke atas corak, yang hijaunya lebih muda. */
+  @media (width >= 64rem) {
+    --muted: #134838;
+    --muted-foreground: #dfeae2;
+  }
+}
+
+/* Papan ketik HP sedang terbuka di halaman masuk. */
+@custom-variant mengetik {
+  @media (pointer: coarse) and (width < 64rem) {
+    [data-pintu]:has(input:focus) & {
+      @slot;
+    }
+  }
 }
 
 @layer base {
@@ -590,6 +634,12 @@
       font-size: 1rem;
       line-height: 1.5;
       accent-color: var(--indicator);
+    }
+
+    /* Warna yang terlihat saat halaman ditarik melewati tepinya. Setelah admin masuk, Next.js masih menyimpan
+       halaman ini di DOM dengan display: none, jadi yang tersembunyi tidak dihitung. */
+    &:has([data-pintu]:not([style*="display: none"])) {
+      background: var(--color-pandan-900);
     }
 
     /* Satu cincin fokus untuk semua komponen. Bilah samping memakai kuning karena latarnya hijau tua. */
@@ -637,14 +687,14 @@
   border-top: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
 }
 
-/* Ubin kawung di kaki bilah samping. */
+/* Ubin kawung di kaki bilah samping dan halaman masuk. Besar, letak, dan warna garisnya bisa diganti. */
 @utility pola-kawung {
   background: var(--sidebar-tile);
   &::before {
     content: "";
     display: block;
     height: 100%;
-    background: var(--sidebar);
-    mask: url("/dunia/kawung.svg") 0 0 / 4.5rem;
+    background: var(--garis-ubin, var(--sidebar));
+    mask: url("/dunia/kawung.svg") var(--letak-ubin, 0 0) / var(--ubin, 4.5rem);
   }
 }
