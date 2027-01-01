@@ -9,7 +9,7 @@ export const toko = {
    * Nomor WhatsApp penerima pesanan, format internasional tanpa "+" dan tanpa 0 di depan (62812...).
    * Selama kosong, tombol WhatsApp membuka daftar kontak pembeli dan tidak menghubungi siapa pun.
    */
-  whatsapp: "",
+  whatsapp: "62895384997890",
   alamat: "[Alamat toko]",
   jamBuka: "[Hari dan jam buka]",
   /** Alamat situs setelah online, dipakai untuk pratinjau tautan dan peta situs. */
