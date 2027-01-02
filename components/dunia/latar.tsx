@@ -46,7 +46,7 @@ const KECIL = 0.45;
 export function Latar({ stasiun }: { stasiun: Tempat }) {
   if (stasiun === "pintu") {
     return (
-      <LatarTunggu>
+      <LatarTunggu stasiun={stasiun}>
         <Poster />
       </LatarTunggu>
     );
@@ -68,7 +68,7 @@ export function Latar({ stasiun }: { stasiun: Tempat }) {
   } as CSSProperties;
 
   return (
-    <LatarTunggu data={JSON.stringify(data, (_, n) => (typeof n === "number" ? Number(n.toFixed(4)) : n))}>
+    <LatarTunggu stasiun={stasiun} data={JSON.stringify(data, (_, n) => (typeof n === "number" ? Number(n.toFixed(4)) : n))}>
       <picture>
         <source
           media="(min-aspect-ratio: 19/20)"

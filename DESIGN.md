@@ -14,7 +14,7 @@ Kata kuncinya hangat, akrab, dan Indonesia. Kalau sebuah unsur bisa dipindah ke 
 
 ## Warna
 
-Nilai aslinya ada di `app/globals.css`.
+Nilai aslinya ada di `app/tema.css`.
 
 | Nama | Nilai | Dipakai untuk |
 | --- | --- | --- |
@@ -49,6 +49,9 @@ Sudut panel 1rem dan sudut tombol 0,625rem. Tombol dan isian setinggi paling sed
 
 - Layar melebar (perbandingan 19:20 ke atas, varian `lebar`): panel berada di samping adegan.
 - Layar tegak: 46% bagian atas layar dibiarkan terbuka untuk adegan 3D (`--jendela`), panelnya bisa digulir ke atas. Kalau seluruh adegan tertutup, kanvasnya berhenti menggambar.
+- Halaman roti punya deretan semua roti (`components/belanja/pilih-roti.tsx`) tepat di atas kartu harganya, supaya pembeli bisa berganti roti tanpa kembali ke etalase. Roti di etalase tidak bisa diandalkan untuk itu, karena tertutup roti yang sedang dipajang. Di layar tegak tinggi deretannya diambil dari bagian layar yang terbuka (`--baris-atas` di `globals.css`, `BARIS_ATAS` di `bingkai.ts`), jadi tombol "Masukkan keranjang" tidak turun.
+- Di layar tegak, roti yang dipajang mengecil sendiri kalau ruang di atas deretan itu tidak cukup. Ukuran tiap roti ada di `ROTI_TEGAK` di `ukuran.ts`. Tombol putarnya di kiri dan kanan roti, tidak di depannya.
+- Di checkout, total dan tombol "Isi data pesanan" menempel di tepi bawah layar selama notanya belum habis digulir. Tanpa itu, pembeli tidak tahu masih ada data yang harus diisi di bawah nota. Tombolnya hilang mulai lebar 80rem, karena di sana isiannya berada di samping nota.
 - HP yang dipegang mendatar (varian `pendek`): bilah atasnya dipendekkan.
 - Label harga menggantung di tepi rak, di bawah rotinya. Nama dan harga bersusun, dan baru sebaris di layar yang luas (varian `luas`). Empat label harus muat tanpa saling menimpa, dari HP 320 piksel sampai layar lebar.
 - Kabar "Menyiapkan toko 3D" dan "Toko 3D tidak bisa dibuka" berada di bawah nama toko selama pembeli di etalase, karena pojok kiri bawah dipakai label brownies.
@@ -79,7 +82,7 @@ Semua roti di toko berupa model 3D dengan tekstur dari foto aslinya. Satu produk
 | `<nama>.glb` | Model rinci untuk halaman roti dan lompatan ke keranjang | 12.000 sampai 16.000 segitiga, di bawah 140 KB |
 | `<nama>-kecil.glb` | Node `kecil` untuk etalase, keranjang, dan nampan. Node `mini` untuk rak | sekitar 2.200 dan 640 segitiga, di bawah 30 KB |
 | `<nama>.webp` | Tekstur penuh, diunduh bersama model rinci | sisi terpanjang 1280 sampai 1536 piksel, sekitar 100 KB atau kurang |
-| `<nama>-kecil.webp` | Tekstur yang sama, dipakai sejak toko tampil sampai tekstur penuhnya datang | lebar 512 sampai 640 piksel, di bawah 50 KB |
+| `<nama>-kecil.webp` | Tekstur yang sama, dipakai sejak toko tampil sampai tekstur penuhnya datang | lebar 384 sampai 448 piksel, di bawah 25 KB |
 
 - Lebar model 1, tengahnya di titik nol, muka yang dilihat pembeli menghadap +Z, dan sisi atasnya +Y.
 - Bahan utamanya bernama `badan`. Bagian yang kilapnya berbeda memakai bahan sendiri: `bola` di brownies (bola cokelat dan glasirnya), `krim` dan `selai` di bun, `taburan` di cookie. Kilapnya diatur di tabel `RUPA` di `aset.ts`.
@@ -94,16 +97,22 @@ Semua roti di toko berupa model 3D dengan tekstur dari foto aslinya. Satu produk
   npx -y @gltf-transform/cli@4.5.1 meshopt masuk.glb keluar.glb --level high --quantize-position 14 --quantize-normal 10 --quantize-texcoord 14
   ```
 
-- Tekstur kecil dibuat dari tekstur penuhnya, dengan lebar 512 untuk croissant, 576 untuk brownies, dan 640 untuk bun dan cookie. Jalankan dari folder proyek, dengan nama roti dan lebarnya:
+- Tekstur kecil dibuat dari tekstur penuhnya, dengan lebar 384 untuk croissant dan brownies, dan 448 untuk bun dan cookie. Di etalase, bedanya dengan yang lebih besar tidak terlihat. Jalankan dari folder proyek, dengan nama roti dan lebarnya:
 
   ```bash
-  node -e 'const [, n, lebar] = process.argv; require("sharp")(`public/dunia/${n}.webp`).resize(+lebar).webp({ quality: 76, effort: 6 }).toFile(`public/dunia/${n}-kecil.webp`)' croissant 512
+  node -e 'const [, n, lebar] = process.argv; require("sharp")(`public/dunia/${n}.webp`).resize(+lebar).webp({ quality: 64, effort: 6 }).toFile(`public/dunia/${n}-kecil.webp`)' croissant 384
   ```
+
+Model kasir (`kasir.glb`) ikut ditunggu sebelum toko tampil, jadi segitiganya dikurangi sampai 35% dulu, sekitar 12.000. Untuk model baru, jalankan ini sebelum perintah `meshopt` di atas, lalu pakai `--quantize-normal 8`:
+
+```bash
+npx -y @gltf-transform/cli@4.5.1 simplify masuk.glb keluar.glb --ratio 0.35 --error 0.002
+```
 
 Menambah roti yang punya model:
 
 1. Simpan keempat berkasnya, lalu tambahkan namanya di `namaRoti` di `berkas.ts` dan `slug`-nya di `lib/model.ts`.
-2. Jalankan `npx tsc --noEmit`. Setiap tabel yang belum diisi muncul sebagai galat: letak kamera, loyang, ukuran di pajangan, dan foto latar.
+2. Jalankan `npx tsc --noEmit`. Setiap tabel yang belum diisi muncul sebagai galat: letak kamera, loyang, ukuran di pajangan, ukuran di layar tegak, dan foto latar.
 3. Etalase punya empat loyang dan semuanya sudah terisi. Roti kelima perlu loyang baru di `LOYANG` dan `etalase.tsx`.
 4. Ambil ulang foto latar, karena isi etalase dan rak terlihat di semuanya.
 
@@ -145,6 +154,11 @@ Aturan supaya kunjungan pertama tetap cepat:
 - Merakit shader adalah bagian terlama, jadi bahan yang serupa harus memakai shader yang sama. Bahan polos diberi gambar putih satu titik oleh `pemanasan.ts`. Warna di titik geometri selalu empat angka. Lembaran tipis memakai `duaSisi` dari `geometri.ts`, bukan `DoubleSide`.
 - Model rinci dan tekstur penuhnya diunduh setelah toko tampil, satu per satu, sejak pembeli berjalan ke kasir. Roti yang sedang didatangi didahulukan. Kalau halaman rotinya dibuka langsung, keduanya ikut ditunggu. Sebelum itu, atau kalau unduhannya gagal, rotinya memakai model ringan dan tekstur kecil.
 - Berkas toko diunduh bersamaan dengan kode 3D-nya, lewat `pesanAwal()` di `berkas.ts`. Berkas baru yang diperlukan sejak toko tampil ditambahkan di sana dan di `muatAset()`.
+- `pesanAwal()` membaca stasiun dari `data-stasiun` di `Latar`. Halaman baru yang bisa dibuka langsung harus memakai `Latar`, supaya berkas yang diunduh lebih dulu tidak keliru.
+- Adegan 3D tidak dimuat lewat `Suspense`, `use()`, atau `next/dynamic`. React menahan isi yang baru siap sampai 300 milidetik di tiap lapisnya.
+- GLB dibaca oleh `glb.ts`, yang hanya mengenal berkas hasil perintah `meshopt` di atas. `GLTFLoader` menambah 17 KB.
+- CSS toko (`app/globals.css`) ditanam di HTML, jadi harus tetap kecil. Gaya dashboard ada di `app/admin/dasbor.css`, dan yang dipakai keduanya di `app/tema.css`.
+- Bagel Fat One disimpan di `lib/` sebagai potongan Latin saja. Lewat `next/font/google`, 90 potongan Hangul ikut masuk ke CSS.
 - Alamat berkasnya memuat sidik isi folder `public/dunia/`, yang dihitung oleh `next.config.ts`. Browser menyimpannya selama setahun dan tidak mengunduhnya lagi di kunjungan berikutnya. Berkas boleh diganti tanpa mengganti namanya.
 - Adegan dipasang lewat `Kanvas` di `kanvas.tsx`, bukan `<Canvas>` dari React Three Fiber, supaya bagian three.js yang tidak dipakai tidak ikut terunduh. Elemen three.js yang baru pertama kali dipakai harus didaftarkan di berkas itu.
 
@@ -172,7 +186,7 @@ Komponennya shadcn di `components/ui/`, diberi warna dan huruf toko. Bagian yang
 
 ### Warna dashboard
 
-Semua warna memakai token di `app/globals.css`: `:root` untuk tema terang, `.dark` untuk tema gelap. Jangan menulis kode warna langsung di komponen.
+Semua warna memakai token di `app/admin/dasbor.css`: `:root` untuk tema terang, `.dark` untuk tema gelap. Jangan menulis kode warna langsung di komponen.
 
 | Token | Terang | Gelap | Dipakai untuk |
 | --- | --- | --- | --- |

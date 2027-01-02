@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PasangTema } from "@/components/admin/pasang-tema";
+import "./dasbor.css";
 
 export const metadata: Metadata = {
   title: { default: "Dashboard", template: "%s | Dashboard" },

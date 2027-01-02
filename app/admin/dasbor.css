@@ -1,0 +1,320 @@
+/*
+ * Gaya dashboard admin, dimuat setelah globals.css. Dari toko ke dashboard dan sebaliknya selalu lewat muat ulang
+ * penuh, jadi kelas di berkas ini tidak pernah bercampur dengan halaman toko.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "../tema.css";
+
+@source not "../(toko)";
+@source not "../../components/belanja";
+@source not "../../components/dunia";
+@source not "../../components/kasir";
+
+/* Tema gelap hanya untuk dashboard. Kelasnya dipasang di <html> oleh lib/tema.ts. */
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------ Dashboard admin
+ * Nama tokennya mengikuti shadcn, nilainya warna toko. Halaman toko tidak memakai token ini.
+ * Pasangan warna di kedua tema sudah diperiksa kontrasnya. Periksa lagi setiap kali ada yang diubah.
+ */
+:root {
+  --background: #f4f6ef;
+  --foreground: #0b3327;
+  --card: #ffffff;
+  --card-foreground: #0b3327;
+  --popover: #ffffff;
+  --primary: #0f4637;
+  --primary-foreground: #f4f6ef;
+  --secondary: #e3e8dc;
+  --secondary-foreground: #0b3327;
+  --muted: #ebefe5;
+  --muted-foreground: #55675f;
+  --accent: #e2eee7;
+  --accent-foreground: #0f4637;
+  --destructive: #96263f;
+  --border: #d5dccd;
+  --input: #748b80;
+  --ring: #1f7a5f;
+  --sidebar: #0b3327;
+  --sidebar-foreground: #f4f6ef;
+  --sidebar-accent: #17604b;
+  --sidebar-border: #1e4c3c;
+  --sidebar-primary: #f7b93e;
+  --sidebar-primary-foreground: #062019;
+  --chart-1: #00704c;
+  --chart-2: #d9808f;
+  --heading: #0f4637;
+  --indicator: #0f4637;
+  --warning-soft: #fdefcb;
+  --warning-foreground: #062019;
+  --destructive-soft: #fde4e8;
+  --status-border: #1f7a5f;
+  --nota-kertas: #f8c6cf;
+  --nota-foreground: #062019;
+  --media: #f4f6ef;
+  --media-foreground: #0f4637;
+  --tooltip: #062019;
+  --tooltip-foreground: #f4f6ef;
+  --icon-disabled: #9cc4b2;
+  --chart-1-foreground: #ffffff;
+  --chart-2-foreground: #062019;
+  --chart-bar: #1f7a5f;
+  --chart-bar-active: #0f4637;
+  --chart-bar-past: #9cc4b2;
+  --overlay: #062019;
+  --tab-active: #ffffff;
+  --column: #ebefe5;
+  --popover-foreground: #0b3327;
+  --sidebar-accent-foreground: #f4f6ef;
+  --sidebar-ring: #f7b93e;
+  --sidebar-tile: #1b5a45;
+  --chart-3: #a37c0a;
+  --chart-4: #4a78c4;
+  --chart-lain: #7b8c83;
+  --chart-3-foreground: #ffffff;
+  --chart-4-foreground: #ffffff;
+  --chart-lain-foreground: #062019;
+  --sorotan: #0f4637;
+  --sorotan-foreground: #f4f6ef;
+  --sorotan-redup: #c9dcd1;
+}
+
+.dark {
+  --background: #081a14;
+  --foreground: #eaf1e6;
+  --card: #0f2820;
+  --card-foreground: #eaf1e6;
+  --popover: #143228;
+  --primary: #217e62;
+  --primary-foreground: #f7faf4;
+  --secondary: #1b3d31;
+  --secondary-foreground: #eaf1e6;
+  --muted: #16342a;
+  --muted-foreground: #a5bbb0;
+  --accent: #1b4838;
+  --accent-foreground: #aee0c8;
+  --destructive: #f5a9b7;
+  --border: #26493c;
+  --input: #6f8f82;
+  --ring: #6cc09d;
+  --sidebar: #05130e;
+  --sidebar-foreground: #eaf1e6;
+  --sidebar-accent: #1a4e3d;
+  --sidebar-border: #17382d;
+  --sidebar-primary: #f7b93e;
+  --sidebar-primary-foreground: #062019;
+  --chart-1: #007f58;
+  --chart-2: #d9808f;
+  --heading: #d3e9dc;
+  --indicator: #6cc09d;
+  --warning-soft: #41340f;
+  --warning-foreground: #fbdc94;
+  --destructive-soft: #4c1c28;
+  --status-border: #4d9c7d;
+  --nota-kertas: #5b2735;
+  --nota-foreground: #fde8ec;
+  --media: #639281;
+  --media-foreground: #062019;
+  --tooltip: #eaf1e6;
+  --tooltip-foreground: #062019;
+  --icon-disabled: #4b6a5d;
+  --chart-1-foreground: #ffffff;
+  --chart-2-foreground: #062019;
+  --chart-bar: #3f9f7c;
+  --chart-bar-active: #a5e3c8;
+  --chart-bar-past: #3d6455;
+  --overlay: #000000;
+  --tab-active: #2c5f4c;
+  --column: #0b211a;
+  --popover-foreground: #eaf1e6;
+  --sidebar-accent-foreground: #eaf1e6;
+  --sidebar-ring: #f7b93e;
+  --sidebar-tile: #13382b;
+  --chart-3: #b08c1a;
+  --chart-4: #5a86d0;
+  --chart-lain: #7d9a8e;
+  --chart-3-foreground: #062019;
+  --chart-4-foreground: #062019;
+  --chart-lain-foreground: #062019;
+  --sorotan: #1a4e3d;
+  --sorotan-foreground: #eaf1e6;
+  --sorotan-redup: #bad2c6;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-heading: var(--heading);
+  --color-indicator: var(--indicator);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-status-border: var(--status-border);
+  --color-nota-kertas: var(--nota-kertas);
+  --color-nota-foreground: var(--nota-foreground);
+  --color-media: var(--media);
+  --color-media-foreground: var(--media-foreground);
+  --color-tooltip: var(--tooltip);
+  --color-tooltip-foreground: var(--tooltip-foreground);
+  --color-icon-disabled: var(--icon-disabled);
+  --color-chart-1-foreground: var(--chart-1-foreground);
+  --color-chart-2-foreground: var(--chart-2-foreground);
+  --color-chart-bar: var(--chart-bar);
+  --color-chart-bar-active: var(--chart-bar-active);
+  --color-chart-bar-past: var(--chart-bar-past);
+  --color-overlay: var(--overlay);
+  --color-tab-active: var(--tab-active);
+  --color-column: var(--column);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-tile: var(--sidebar-tile);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-lain: var(--chart-lain);
+  --color-chart-3-foreground: var(--chart-3-foreground);
+  --color-chart-4-foreground: var(--chart-4-foreground);
+  --color-chart-lain-foreground: var(--chart-lain-foreground);
+  --color-sorotan: var(--sorotan);
+  --color-sorotan-foreground: var(--sorotan-foreground);
+  --color-sorotan-redup: var(--sorotan-redup);
+  --radius-kartu: 0.875rem;
+  --shadow-kartu: 0 1px 2px rgb(6 32 25 / 0.06);
+  --shadow-melayang: 0 10px 24px -4px rgb(6 32 25 / 0.2), 0 2px 6px rgb(6 32 25 / 0.1);
+}
+
+/* Halaman masuk selalu hijau dan kuning, apa pun tema dashboardnya. Teksnya di atas hijau, isiannya putih. */
+[data-pintu] {
+  color-scheme: light;
+  --card: #ffffff;
+  --input: #ffffff;
+  --ring: #f7b93e;
+  --muted: #1e4c3c;
+  --muted-foreground: #c9dcd1;
+  --destructive: #96263f;
+  --destructive-soft: #fde4e8;
+  --sidebar: #0b3327;
+  --sidebar-tile: #1b5a45;
+
+  /* Formulirnya pindah ke atas corak, yang hijaunya lebih muda. */
+  @media (width >= 64rem) {
+    --muted: #134838;
+    --muted-foreground: #dfeae2;
+  }
+}
+
+/* Papan ketik HP sedang terbuka di halaman masuk. */
+@custom-variant mengetik {
+  @media (pointer: coarse) and (width < 64rem) {
+    [data-pintu]:has(input:focus) & {
+      @slot;
+    }
+  }
+}
+
+@layer base {
+  html:has([data-dasbor]) {
+    background: var(--background);
+    color: var(--foreground);
+    color-scheme: light;
+    scrollbar-color: var(--input) transparent;
+    scroll-padding-top: 5.5rem;
+
+    &.dark {
+      color-scheme: dark;
+    }
+
+    & body {
+      font-size: 1rem;
+      line-height: 1.5;
+      accent-color: var(--indicator);
+    }
+
+    /* Warna yang terlihat saat halaman ditarik melewati tepinya. Setelah admin masuk, Next.js masih menyimpan
+       halaman ini di DOM dengan display: none, jadi yang tersembunyi tidak dihitung. */
+    &:has([data-pintu]:not([style*="display: none"])) {
+      background: var(--color-pandan-900);
+    }
+
+    /* Satu cincin fokus untuk semua komponen. Bilah samping memakai kuning karena latarnya hijau tua. */
+    & :focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+      box-shadow: none;
+    }
+
+    & [data-slot="sidebar"] {
+      --ring: var(--sidebar-ring);
+    }
+
+    /* Silang bawaan browser berwarna biru, jadi diganti dengan warna tema. */
+    & input[type="search"]::-webkit-search-cancel-button {
+      appearance: none;
+      width: 1rem;
+      height: 1rem;
+      margin-left: 0.5rem;
+      cursor: pointer;
+      background: var(--muted-foreground);
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      & *,
+      & *::before,
+      & *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+      }
+    }
+  }
+}
+
+/* Kertas nota di dashboard. Bentuknya sama dengan nota di toko, warnanya ikut tema. */
+@utility nota-dasbor {
+  @apply nota;
+  background: var(--nota-kertas);
+  color: var(--nota-foreground);
+}
+
+@utility putus-putus {
+  border-top: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
+}
+
+/* Ubin kawung di kaki bilah samping dan halaman masuk. Besar, letak, dan warna garisnya bisa diganti. */
+@utility pola-kawung {
+  background: var(--sidebar-tile);
+  &::before {
+    content: "";
+    display: block;
+    height: 100%;
+    background: var(--garis-ubin, var(--sidebar));
+    mask: url("/dunia/kawung.svg") var(--letak-ubin, 0 0) / var(--ubin, 4.5rem);
+  }
+}

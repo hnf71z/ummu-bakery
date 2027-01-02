@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Beli } from "@/components/belanja/beli";
+import { PilihRoti } from "@/components/belanja/pilih-roti";
 import { PutarRoti } from "@/components/belanja/putar-roti";
 import { DiStasiun } from "@/components/dunia/di-stasiun";
 import { Latar } from "@/components/dunia/latar";
@@ -37,6 +38,7 @@ export default async function HalamanProduk({ params }: PageProps<"/produk/[slug
 
   const { slug, nama, deskripsi, harga, foto_url, stok } = produk;
   const model = punyaModel(slug) ? slug : null;
+  const semua = await ambilProduk();
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -64,6 +66,11 @@ export default async function HalamanProduk({ params }: PageProps<"/produk/[slug
       <DiStasiun stasiun={model ?? "etalase"} gestur={model ? "diam" : "silakan"} />
       <Panel
         judul="judul-produk"
+        atas={
+          semua.length > 1 && (
+            <PilihRoti aktif={slug} produk={semua.map(({ slug, nama, foto_url, stok }) => ({ slug, nama, foto_url, stok }))} />
+          )
+        }
         jendela={
           <>
             {foto_url && (
@@ -73,10 +80,10 @@ export default async function HalamanProduk({ params }: PageProps<"/produk/[slug
                 fill
                 loading="eager"
                 fetchPriority={model ? "low" : "high"}
-                sizes="(min-aspect-ratio: 19/20) 50vw, 90vw"
+                sizes={`(min-aspect-ratio: 19/20) ${model ? "20rem, 8rem" : "50vw, 90vw"}`}
                 data-foto-produk
                 // Roti yang punya model sudah tampak di latarnya. Foto ini tetap ada, tidak terlihat, sebagai titik awal
-                // roti yang terbang ke keranjang selama adegan 3D belum siap.
+                // roti yang terbang ke keranjang selama adegan 3D belum siap, jadi cukup versi kecilnya.
                 className={`object-contain p-6 ${model ? "invisible" : ""}`}
               />
             )}
@@ -86,7 +93,7 @@ export default async function HalamanProduk({ params }: PageProps<"/produk/[slug
       >
         <div className="plat space-y-5 px-6 py-6 sm:px-7">
           <div>
-            <h1 id="judul-produk" className="font-judul text-besar text-pandan-800">
+            <h1 id="judul-produk" className="font-judul text-besar text-pandan-800 pendek:text-sedang">
               {nama}
             </h1>
             <p className="mt-2 flex flex-wrap items-baseline gap-x-3">

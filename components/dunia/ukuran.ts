@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
-import { punyaModel } from "@/lib/model";
+import { punyaModel, type SlugModel } from "@/lib/model";
 import type { Batas, Ukuran } from "./cocokkan";
 import { HARUS_TAMPAK, PAPAN_NAMA, poseMendatar, poseTegak, TITIK, type Kotak, type Pose, type Stasiun } from "./tata";
 
@@ -12,6 +12,14 @@ export const KEPALA = { tinggi: 100, bagian: 0.123 };
 
 /** Roti yang dipajang di poseMendatar, termasuk tepinya. Letaknya mengikuti layar, jadi tidak diukur dari ruangan. */
 const ROTI: Batas = { kiri: -1.73, kanan: -0.24, bawah: -0.62, atas: 0.45 };
+
+/** Sama, tetapi di poseTegak. Ruangnya lebih sempit, jadi tiap roti diukur sendiri supaya tidak dikecilkan sia-sia. */
+const ROTI_TEGAK: Record<SlugModel, Batas> = {
+  croissant: { kiri: -0.43, kanan: 0.43, bawah: 0.08, atas: 0.65 },
+  brownies: { kiri: -0.43, kanan: 0.43, bawah: 0.06, atas: 0.62 },
+  "bun-keju-stroberi": { kiri: -0.43, kanan: 0.43, bawah: -0.08, atas: 0.64 },
+  "cookie-cokelat": { kiri: -0.43, kanan: 0.43, bawah: -0.07, atas: 0.64 },
+};
 
 const titik = new Vector3();
 
@@ -65,7 +73,8 @@ export function ukuran(stasiun: Stasiun, tegak: boolean): Ukuran {
   if (!u) {
     const pose = (tegak ? poseTegak : poseMendatar)[stasiun];
     const kotak = HARUS_TAMPAK[tegak ? "tegak" : "mendatar"][stasiun];
-    const isi = kotak ? ukur(pose, kotak) : punyaModel(stasiun) && !tegak ? ROTI : null;
+    const roti = punyaModel(stasiun) ? (tegak ? ROTI_TEGAK[stasiun] : ROTI) : null;
+    const isi = kotak ? ukur(pose, kotak) : roti;
     const papan = ukur(pose, [kotakPapan(tegak)]);
     const umum = { label: stasiun === "etalase" ? TEPI_LABEL : 0, balon: false, kepala: KEPALA };
     if (stasiun === "kasir" && isi) {

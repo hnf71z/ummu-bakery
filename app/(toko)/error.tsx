@@ -13,7 +13,7 @@ export default function GalatToko({ error, retry }: { error: unknown; retry: () 
 
   return (
     <>
-      <LatarTunggu>
+      <LatarTunggu stasiun="pintu">
         <Poster />
       </LatarTunggu>
       <Panel judul="judul-galat">

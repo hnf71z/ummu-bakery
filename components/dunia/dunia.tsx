@@ -1,9 +1,9 @@
 "use client";
 
 import { useThree } from "@react-three/fiber";
-import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Object3D, type Group, type Points } from "three";
-import { muatAset } from "./aset";
+import { muatAset, type Aset } from "./aset";
 import { PenyediaBahan } from "./bahan";
 import { namaRoti, slugRoti } from "./berkas";
 import "./cahaya";
@@ -27,7 +27,7 @@ import { Ruang } from "./ruang";
 import type { Pilihan } from "./susun-roti";
 import { ETALASE, MEJA, PINTU, POSISI_MATAHARI, PUSAT_ROSTER, SUDUT_MATAHARI } from "./tata";
 
-type Props = {
+export type PropsDunia = {
   terlihat: boolean;
   /** slug ke harga, untuk layar mesin kasir. */
   harga: Record<string, number>;
@@ -37,9 +37,30 @@ type Props = {
   onHilang: () => void;
 };
 
-function Isi({ mutu, harga, pilihan, onMuat }: { mutu: Mutu } & Pick<Props, "harga" | "pilihan" | "onMuat">) {
-  const { stasiun } = useAdegan.getState();
-  const aset = use(muatAset(onMuat, namaRoti.filter((n) => slugRoti(n) === stasiun)));
+/**
+ * Membangun toko begitu semua berkasnya terunduh. Kegagalannya dilempar, supaya halaman beralih ke foto.
+ * startTransition: pekerjaannya dicicil, jadi halaman tetap menanggapi sentuhan di HP yang lambat.
+ */
+function SetelahMuat({ onMuat, ...isi }: Omit<PropsIsi, "aset"> & Pick<PropsDunia, "onMuat">) {
+  const [hasil, setHasil] = useState<{ aset: Aset } | { galat: unknown } | null>(null);
+  useEffect(() => {
+    let batal = false;
+    const { stasiun } = useAdegan.getState();
+    muatAset(onMuat, namaRoti.filter((n) => slugRoti(n) === stasiun)).then(
+      (aset) => !batal && startTransition(() => setHasil({ aset })),
+      (galat) => !batal && setHasil({ galat }),
+    );
+    return () => {
+      batal = true;
+    };
+  }, [onMuat]);
+  if (hasil && "galat" in hasil) throw hasil.galat;
+  return hasil && <Isi aset={hasil.aset} {...isi} />;
+}
+
+type PropsIsi = { aset: Aset; mutu: Mutu } & Pick<PropsDunia, "harga" | "pilihan">;
+
+function Isi({ aset, mutu, harga, pilihan }: PropsIsi) {
   const matahari = useMemo(() => new Matahari(), []);
   const pantulan = useMemo(() => new Pantulan(), []);
   const lantai = useRef<Group>(null);
@@ -161,7 +182,7 @@ function PantauLaju({ mutu, onTurun }: { mutu: Mutu; onTurun: () => void }) {
   return null;
 }
 
-function JagaKonteks({ onHilang }: Pick<Props, "onHilang">) {
+function JagaKonteks({ onHilang }: Pick<PropsDunia, "onHilang">) {
   const kanvas = useThree((s) => s.gl.domElement);
   useEffect(() => {
     kanvas.addEventListener("webglcontextlost", onHilang);
@@ -170,7 +191,7 @@ function JagaKonteks({ onHilang }: Pick<Props, "onHilang">) {
   return null;
 }
 
-export default function Dunia({ terlihat, harga, pilihan, onMuat, onHilang }: Props) {
+export default function Dunia({ terlihat, harga, pilihan, onMuat, onHilang }: PropsDunia) {
   const [awal] = useState<Mutu>(mutuAwal);
   const [mutu, setMutu] = useState(awal);
   const turun = useCallback(() => setMutu((m) => Math.max(0, m - 1) as Mutu), []);
@@ -184,9 +205,7 @@ export default function Dunia({ terlihat, harga, pilihan, onMuat, onHilang }: Pr
       camera={{ fov: 37, near: 0.08, far: 30, position: [0.15, 1.5, 9.5] }}
       gl={{ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" }}
     >
-      <Suspense fallback={null}>
-        <Isi mutu={mutu} harga={harga} pilihan={pilihan} onMuat={onMuat} />
-      </Suspense>
+      <SetelahMuat mutu={mutu} harga={harga} pilihan={pilihan} onMuat={onMuat} />
       <PantauLaju mutu={mutu} onTurun={turun} />
       <JagaKonteks onHilang={onHilang} />
     </Kanvas>

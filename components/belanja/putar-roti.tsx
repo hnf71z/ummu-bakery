@@ -5,7 +5,13 @@ import type { SlugModel } from "@/lib/model";
 
 const SUDUT = Math.PI / 3;
 
-/** Pengganti geseran untuk keyboard dan siapa pun yang tidak bisa menggeser. */
+const gayaTombol =
+  "pointer-events-auto grid size-11 place-items-center rounded-tombol bg-enamel/95 hover:bg-enamel-200 active:translate-y-px lebar:rounded-lg lebar:bg-transparent";
+
+/**
+ * Pengganti geseran untuk keyboard dan siapa pun yang tidak bisa menggeser. Di layar tegak tombolnya berada di kiri dan
+ * kanan, supaya rotinya tidak tertutup, dan lewat di belakang saklar suara saat halamannya digulir.
+ */
 export function PutarRoti({ slug }: { slug: SlugModel }) {
   const putar = (arah: 1 | -1) => () => {
     laju.putar[slug] += arah * SUDUT;
@@ -14,15 +20,15 @@ export function PutarRoti({ slug }: { slug: SlugModel }) {
     <div
       role="group"
       aria-label="Putar roti"
-      className="pointer-events-auto absolute bottom-3 left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-tombol bg-enamel/95 p-1 text-pandan-800 dunia:flex lebar:bottom-5"
+      className="absolute inset-x-3 bottom-2 -z-1 hidden items-center justify-between text-pandan-800 dunia:flex lebar:pointer-events-auto lebar:inset-x-auto lebar:bottom-5 lebar:left-1/2 lebar:-translate-x-1/2 lebar:gap-1 lebar:rounded-tombol lebar:bg-enamel/95 lebar:p-1"
     >
-      <button type="button" aria-label="Putar ke kiri" className="grid size-11 place-items-center rounded-lg hover:bg-enamel-200" onClick={putar(-1)}>
+      <button type="button" aria-label="Putar ke kiri" className={gayaTombol} onClick={putar(-1)}>
         <Panah />
       </button>
-      <span aria-hidden className="px-1 text-sm font-semibold whitespace-nowrap">
+      <span aria-hidden className="hidden px-1 text-sm font-semibold whitespace-nowrap lebar:inline">
         Geser untuk memutar
       </span>
-      <button type="button" aria-label="Putar ke kanan" className="grid size-11 place-items-center rounded-lg hover:bg-enamel-200" onClick={putar(1)}>
+      <button type="button" aria-label="Putar ke kanan" className={gayaTombol} onClick={putar(1)}>
         <Panah className="-scale-x-100" />
       </button>
     </div>

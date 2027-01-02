@@ -1,15 +1,12 @@
 import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  Mesh,
   MeshPhysicalMaterial,
   SRGBColorSpace,
   Texture,
+  type BufferGeometry,
   type MeshPhysicalMaterialParameters,
 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { ambil, namaRoti, type NamaRoti } from "./berkas";
+import { bacaGlb } from "./glb";
 import { tegel } from "./tekstur";
 
 /** Bagian model rinci yang bahannya lain dari badan rotinya. Namanya sama dengan nama bahan di berkas GLB. */
@@ -26,44 +23,10 @@ export type Aset = {
   kasir: Record<BagianKasir, BufferGeometry>;
 };
 
-/** Tetap disimpan walau gagal. Kalau dikosongkan, React mengunduh semuanya lagi tanpa henti. */
+/** Tetap disimpan walau gagal, supaya kanvas pengganti tidak mengunduh semuanya lagi. */
 let janji: Promise<Aset> | null = null;
 
-/**
- * Berkas terkompresi menyimpan posisi sebagai bilangan bulat antara -1 dan 1.
- * Kasir lebih tinggi dari itu, jadi nilainya diubah ke Float32 sebelum dipindahkan.
- */
-function jadiFloat(asal: BufferGeometry): BufferGeometry {
-  const hasil = new BufferGeometry().setIndex(asal.getIndex());
-  for (const [nama, a] of Object.entries(asal.attributes)) {
-    const isi = new Float32Array(a.count * a.itemSize);
-    for (let i = 0; i < a.count; i++) {
-      for (let k = 0; k < a.itemSize; k++) isi[i * a.itemSize + k] = a.getComponent(i, k);
-    }
-    hasil.setAttribute(nama, new Float32BufferAttribute(isi, a.itemSize));
-  }
-  return hasil;
-}
-
-const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-
-async function muatBagian(nama: string) {
-  const isi = await ambil(`${nama}.glb`);
-  const { scene } = await gltf.parseAsync(await isi.arrayBuffer(), "");
-  const hasil: { nama: string; bahan: string; geometri: BufferGeometry }[] = [];
-  scene.updateMatrixWorld(true);
-  scene.traverse((o) => {
-    if (!(o instanceof Mesh)) return;
-    const bahan = o.material as MeshPhysicalMaterial;
-    hasil.push({
-      nama: o.name,
-      bahan: bahan.name,
-      geometri: jadiFloat(o.geometry).applyMatrix4(o.matrixWorld),
-    });
-    bahan.dispose();
-  });
-  return hasil;
-}
+const muatBagian = async (nama: string) => bacaGlb(await (await ambil(`${nama}.glb`)).arrayBuffer());
 
 /** Tekstur tiap roti. Isinya gambar kecil dulu, lalu gambar penuhnya menyusul bersama model rinci. */
 const warna = Object.fromEntries(

@@ -7,7 +7,7 @@ import { toko } from "@/lib/toko";
 
 /**
  * Kerangka halaman di luar dashboard: masuk, dan akun yang belum boleh masuk. Warnanya sama di kedua tema, lihat
- * [data-pintu] di globals.css. Selama mengetik di HP, logonya minggir supaya tombolnya tidak tertutup papan ketik.
+ * [data-pintu] di app/admin/dasbor.css. Selama mengetik di HP, logonya minggir supaya tombolnya tidak tertutup papan ketik.
  */
 export function Pintu({ judul, keterangan, children }: { judul: string; keterangan?: string; children: ReactNode }) {
   return (

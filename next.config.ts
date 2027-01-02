@@ -27,6 +27,8 @@ const nextConfig: NextConfig = {
         ]
       : [],
   images: {
+    // Foto latar toko sepertiga lebih kecil dengan AVIF. Browser yang tidak mengenalnya tetap mendapat WebP.
+    formats: ["image/avif", "image/webp"],
     // Foto yang diunggah admin ke bucket "products" di Supabase Storage.
     remotePatterns: supabaseUrl ? [new URL("/storage/v1/object/public/products/**", supabaseUrl)] : [],
   },
@@ -34,6 +36,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   experimental: {
     agentFeedback: true,
+    // CSS toko hanya 9 KB, jadi ikut di HTML-nya. Tampilan pertama tidak menunggu satu unduhan lagi.
+    inlineCss: true,
   },
   cacheComponents: true,
   partialPrefetching: true,

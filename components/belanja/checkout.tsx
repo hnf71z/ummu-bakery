@@ -78,6 +78,7 @@ async function kirimDenganJaga(lama: Hasil, form: FormData): Promise<Hasil> {
 function Formulir({ baris }: { baris: Baris[] }) {
   const [hasil, kirim, menunggu] = useActionState(kirimDenganJaga, null);
   const form = useRef<HTMLFormElement>(null);
+  const data = useRef<HTMLDivElement>(null);
   const [cara, setCara] = useState<CaraTerima>("kirim");
   const diambil = cara === "ambil";
   const total = baris.reduce((t, b) => t + b.qty * b.harga, 0);
@@ -89,6 +90,12 @@ function Formulir({ baris }: { baris: Baris[] }) {
     form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-umum]')?.focus();
   }, [hasil]);
 
+  /** Yang difokus kartunya, bukan kolom nama, supaya papan ketik HP tidak langsung menutupi pilihan cara terima. */
+  const keData = () => {
+    data.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    data.current?.focus({ preventScroll: true });
+  };
+
   return (
     <form
       ref={form}
@@ -98,10 +105,16 @@ function Formulir({ baris }: { baris: Baris[] }) {
       className="grid items-start gap-4 min-[80rem]:grid-cols-[17.5rem_1fr]"
     >
       <input type="hidden" name="items" value={JSON.stringify(baris.map(({ slug, qty }) => ({ slug, qty })))} />
-      <Nota baris={baris} total={total} dikirim={!diambil} />
+      <Nota baris={baris} total={total} dikirim={!diambil} onLanjut={keData} />
 
-      <div className="plat space-y-4 px-5 py-5 sm:px-6">
-        <h2 className="font-judul text-2xl leading-tight text-pandan-800">Data pesanan</h2>
+      <div
+        ref={data}
+        role="group"
+        aria-labelledby="judul-data"
+        tabIndex={-1}
+        className="plat space-y-4 px-5 py-5 sm:px-6"
+      >
+        <h2 id="judul-data" className="font-judul text-2xl leading-tight text-pandan-800">Data pesanan</h2>
         {hasil?.umum && (
           <div role="alert" tabIndex={-1} data-umum className="space-y-3 rounded-tombol bg-nota-100 px-4 py-3 text-nota-700">
             <p className="font-semibold">{hasil.umum}</p>
@@ -174,16 +187,19 @@ function Formulir({ baris }: { baris: Baris[] }) {
   );
 }
 
-function Nota({ baris, total, dikirim }: { baris: Baris[]; total: number; dikirim: boolean }) {
+type NotaProps = { baris: Baris[]; total: number; dikirim: boolean; onLanjut: () => void };
+
+function Nota({ baris, total, dikirim, onLanjut }: NotaProps) {
   const ubah = useKeranjang((s) => s.ubah);
   return (
     <div className="nota space-y-3 px-5 pt-7 pb-8">
       <h1 id="judul-checkout" className="font-judul text-sedang text-pandan-900">
         Nota pesanan
       </h1>
-      <ul className="border-t-2 border-dashed border-pandan-900/40">
+      {/* scroll-mb: tombol yang difokus lewat keyboard tidak bersembunyi di balik baris total. */}
+      <ul className="border-t-2 border-dashed border-pandan-900/40 [&_:is(button,input)]:scroll-mb-36">
         {baris.map(({ slug, nama, harga, stok, qty }) => (
-          <li key={slug} className="space-y-1.5 border-b-2 border-dashed border-pandan-900/40 py-3">
+          <li key={slug} className="space-y-1.5 border-b-2 border-dashed border-pandan-900/40 py-3 last:border-b-0 last:pb-0">
             <p className="flex justify-between gap-3 font-bold">
               <span>{nama}</span>
               <span className="tabular-nums">{rupiah(harga * qty)}</span>
@@ -211,10 +227,29 @@ function Nota({ baris, total, dikirim }: { baris: Baris[]; total: number; dikiri
           </li>
         ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-3">
-        <span className="font-semibold">Total</span>
-        <span className="font-judul text-2xl tabular-nums">{rupiah(total)}</span>
-      </p>
+      {/* Menempel di tepi bawah layar selama notanya belum habis digulir, supaya pembeli tahu masih ada data yang harus
+          diisi. Mulai 80rem isiannya sudah terlihat di samping nota, jadi tombolnya tidak diperlukan. */}
+      <div className="sticky bottom-0 -mx-5 bg-nota px-5 min-[80rem]:static">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t-2 border-dashed border-pandan-900/40 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] min-[80rem]:pb-0">
+          <p className="min-[80rem]:flex min-[80rem]:grow min-[80rem]:items-baseline min-[80rem]:justify-between">
+            {/* Jumlahnya disebut, karena sebagian roti bisa tersembunyi di balik baris ini. */}
+            <span className="block text-sm leading-tight font-semibold min-[80rem]:text-base">
+              Total {baris.reduce((n, b) => n + b.qty, 0)} roti
+            </span>
+            <span className="font-judul text-2xl leading-tight tabular-nums">{rupiah(total)}</span>
+          </p>
+          <button type="button" className="tombol tombol-utama grow px-4 min-[80rem]:hidden" onClick={onLanjut}>
+            {/* Di HP yang sempit kata terakhirnya hanya dibacakan, supaya totalnya tetap sebaris dengan tombol. */}
+            <span>
+              Isi data<span className="max-[24rem]:sr-only"> pesanan</span>
+            </span>
+            {/* Arahnya sama dengan arah gulirnya. */}
+            <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8 3v10M3.500 8.500 8 13l4.500-4.500" />
+            </svg>
+          </button>
+        </div>
+      </div>
       {(toko.contoh || dikirim) && (
         <p className="text-sm">
           {toko.contoh && "Harga masih contoh. "}

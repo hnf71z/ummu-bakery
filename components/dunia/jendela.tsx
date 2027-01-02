@@ -10,6 +10,8 @@ function catat(el: HTMLElement | null) {
     const { left, right, top, height } = el.getBoundingClientRect();
     const atas = top + scrollY;
     laju.jendela = milik = { kiri: left, kanan: right, atas, bawah: atas + height };
+    // Dipakai pita-kepala di globals.css untuk tahu kapan panelnya sampai di bawah bilah atas.
+    document.documentElement.style.setProperty("--jendela-kini", `${height}px`);
   };
   let milik = laju.jendela;
   ukur();
@@ -17,7 +19,9 @@ function catat(el: HTMLElement | null) {
   pengamat.observe(el);
   return () => {
     pengamat.disconnect();
-    if (laju.jendela === milik) laju.jendela = null;
+    if (laju.jendela !== milik) return;
+    laju.jendela = null;
+    document.documentElement.style.removeProperty("--jendela-kini");
   };
 }
 

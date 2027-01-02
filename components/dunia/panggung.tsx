@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Component,
@@ -10,15 +9,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type PointerEvent,
   type ReactNode,
 } from "react";
 import { punyaModel, slugModel } from "@/lib/model";
 import { pesanAwal } from "./berkas";
+import type { PropsDunia } from "./dunia";
 import { laju, useAdegan, type SlugModel } from "./keadaan";
 import { pasangSuara } from "./lagu";
-
-const Dunia = dynamic(() => import("./dunia"), { ssr: false });
+import type { Stasiun } from "./tata";
 
 let dukungan: boolean | null = null;
 
@@ -32,6 +32,10 @@ function bisaWebgl(): boolean {
 }
 
 const gagal = () => useAdegan.setState({ status: "gagal", bicara: false });
+const lapor = (e: unknown) => {
+  console.error("Adegan 3D gagal dimuat:", e);
+  gagal();
+};
 
 /** Kalau adegan 3D rusak di tengah jalan, halaman kembali memakai foto dan tetap bisa dipakai belanja. */
 class JagaGalat extends Component<{ children: ReactNode }, { rusak: boolean }> {
@@ -40,8 +44,7 @@ class JagaGalat extends Component<{ children: ReactNode }, { rusak: boolean }> {
     return { rusak: true };
   }
   componentDidCatch(e: Error) {
-    console.error("Adegan 3D gagal dimuat:", e);
-    gagal();
+    lapor(e);
   }
   render() {
     return this.state.rusak ? null : this.props.children;
@@ -101,6 +104,7 @@ type Props = { harga: Record<string, number> };
 export function Panggung({ harga }: Props) {
   const router = useRouter();
   const dukung = useSyncExternalStore(() => () => {}, bisaWebgl, () => null);
+  const [Dunia, setDunia] = useState<ComponentType<PropsDunia> | null>(null);
   const sembunyi = useSyncExternalStore(ikutiGulir, tertutup, () => false);
   const geser = useRef<{ x: number; slug: SlugModel } | null>(null);
   /** Kanvas ke berapa. Naik setiap kali kanvas lama dicabut kartu grafis, -1 berarti menyerah. */
@@ -113,9 +117,11 @@ export function Panggung({ harga }: Props) {
   useEffect(() => {
     if (dukung === false) gagal();
     if (!dukung) return;
-    // Halaman menyebutkan stasiunnya setelah efek ini, jadi pesanannya menunggu satu putaran.
-    const tunda = setTimeout(() => pesanAwal(useAdegan.getState().stasiun), 0);
-    return () => clearTimeout(tunda);
+    // DiStasiun di halamannya baru berjalan setelah ini, jadi stasiunnya dibaca dari Latar yang dikirim server.
+    const latar = document.querySelector<HTMLElement>("[data-stasiun]");
+    pesanAwal((latar?.dataset.stasiun as Stasiun | undefined) ?? "pintu");
+    // Bukan next/dynamic atau Suspense, karena React menahan isi Suspense yang baru siap sampai 300 milidetik.
+    import("./dunia").then((modul) => setDunia(() => modul.default), lapor);
   }, [dukung]);
 
   /** `harga` hanya memuat produk yang aktif, jadi roti yang sedang tidak dijual tidak bisa ditekan. */
@@ -160,7 +166,7 @@ export function Panggung({ harga }: Props) {
       onPointerLeave={akhiriGeser}
       onPointerCancel={akhiriGeser}
     >
-      {dukung && kanvas >= 0 && (
+      {Dunia && kanvas >= 0 && (
         <JagaGalat>
           <Dunia key={kanvas} terlihat={!sembunyi} harga={harga} pilihan={pilihan} onMuat={maju} onHilang={hilang} />
         </JagaGalat>

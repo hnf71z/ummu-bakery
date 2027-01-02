@@ -1,6 +1,11 @@
-import { Bagel_Fat_One, Gantari } from "next/font/google";
+import { Gantari } from "next/font/google";
+import localFont from "next/font/local";
 
-const bagel = Bagel_Fat_One({ weight: "400", subsets: ["latin"], variable: "--font-bagel" });
+/**
+ * Bagel Fat One adalah huruf Korea. Lewat next/font/google, 90 potongan Hangul ikut didaftarkan di CSS semua halaman
+ * dan menahan tampilan pertamanya. Karena itu hanya potongan Latinnya yang disimpan di sini.
+ */
+const bagel = localFont({ src: "./bagel-fat-one-latin.woff2", weight: "400", variable: "--font-bagel" });
 const gantari = Gantari({ subsets: ["latin"], variable: "--font-gantari" });
 
 /** Kelas untuk <html>. Dipakai layout utama dan global-error, yang punya <html> sendiri. */
