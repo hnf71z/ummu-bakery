@@ -53,6 +53,27 @@ function tungguKartuGrafis(gl: WebGLRenderer): Promise<void> {
 }
 
 /**
+ * Milidetik yang diperlukan untuk satu gambar, atau null kalau halamannya sedang tidak dibuka. Dipakai yang tercepat,
+ * karena hitungannya ikut panjang kalau halaman sedang sibuk.
+ */
+export async function timbang(gl: WebGLRenderer, gambar: () => void): Promise<number | null> {
+  // Gambar pertama masih menyiapkan bahan, jadi tidak dihitung.
+  gambar();
+  await tungguKartuGrafis(gl);
+  let tercepat = Infinity;
+  let total = 0;
+  for (let jumlah = 2; jumlah <= 8 && total < 60; jumlah *= 2) {
+    const mulai = performance.now();
+    for (let i = 0; i < jumlah; i++) gambar();
+    await tungguKartuGrafis(gl);
+    const lama = performance.now() - mulai;
+    total += lama;
+    tercepat = Math.min(tercepat, lama / jumlah);
+  }
+  return document.hidden ? null : tercepat;
+}
+
+/**
  * Merakit shader di belakang layar. Yang dititipkan bersamaan dikerjakan kartu grafis sekaligus, sedangkan shader
  * yang belum dititipkan membekukan halaman saat pertama kali dipakai. `tujuan` ikut menentukan isi shadernya.
  */

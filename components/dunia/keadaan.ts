@@ -46,6 +46,9 @@ export const laju = {
   jendela: null as { kiri: number; kanan: number; atas: number; bawah: number } | null,
 };
 
+/** Di layar tegak, panel yang digulir ke atas bisa menutup seluruh adegan. Saat itu kanvas berhenti menggambar. */
+export const tertutup = () => innerWidth < innerHeight * 0.95 && scrollY > innerHeight * 0.9;
+
 /** Elemen HTML yang ditempelkan ke sebuah titik di dunia 3D, misalnya label harga dan balon ucapan. */
 export const jangkar = new Map<string, HTMLElement>();
 

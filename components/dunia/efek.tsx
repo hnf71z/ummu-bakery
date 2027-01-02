@@ -14,6 +14,7 @@ import {
   Material,
   RGBFormat,
   UnsignedInt101111Type,
+  Vector2,
   type Group,
   type Mesh,
   type PerspectiveCamera,
@@ -23,10 +24,11 @@ import {
 import { PenjagaBayangan } from "./bayangan";
 import { Irama } from "./irama";
 import { Kabut } from "./kabut";
-import { useAdegan } from "./keadaan";
+import { tertutup, useAdegan } from "./keadaan";
+import type { Ketajaman } from "./ketajaman";
 import type { Matahari } from "./matahari";
 import type { Pantulan } from "./pantulan";
-import { napas, panaskan, rakitLayar } from "./pemanasan";
+import { napas, panaskan, rakitLayar, timbang } from "./pemanasan";
 import { Pengintip } from "./pengintip";
 import { PotretRuang } from "./potret";
 import { ARAH_MATAHARI } from "./tata";
@@ -48,12 +50,6 @@ export const PENGATURAN = [
  */
 const penghalusTepi = (mutu: Mutu) => (mutu === 0 ? 0 : mutu === 2 && devicePixelRatio < 1.5 ? 4 : 2);
 
-/**
- * Titik kanvas per titik layar, paling banyak. Di atas 1,5 bedanya tidak terlihat, padahal bebannya bertambah sepertiga.
- * Laptop yang mutunya turun dikurangi lebih jauh, karena layarnya jauh lebih besar daripada layar HP.
- */
-export const ketajaman = (mutu: Mutu, awal: Mutu) => (awal === 2 ? [0.85, 1.2, 1.5] : [1, 1.5, 1.5])[mutu];
-
 /** Bisakah kartu grafis memakai warna 11 bit tanpa kanal alfa bersama penghalus tepi sebanyak `contoh`? */
 function bisaRingkas(gl: WebGLRenderer, contoh: number): boolean {
   if (!gl.extensions.has("EXT_color_buffer_float")) return false;
@@ -68,19 +64,29 @@ type Props = {
   lantaiRef: RefObject<Group | null>;
   debuRef: RefObject<Points | null>;
   mutu: Mutu;
+  ketajaman: Ketajaman;
+  /** HP ini cukup kencang untuk mutu penuh. */
+  onKencang: () => void;
 };
 
-type Alat = { composer: EffectComposer; kabut: Kabut; bloom: BloomEffect; akhir: EffectPass };
+type Alat = {
+  composer: EffectComposer;
+  kabut: Kabut;
+  bloom: BloomEffect;
+  akhir: EffectPass;
+  /** Ukuran kanvas utama yang terakhir diikuti semua kanvas kerja. */
+  ukuran: Vector2;
+};
 
 /** Menggambar tiap frame: pantulan lantai, adegan, lalu kabut, bloom, dan pemetaan nada. */
-export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
-  const { gl, scene, camera, size } = useThree();
-  const dpr = useThree((s) => s.viewport.dpr);
+export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu, ketajaman, onKencang }: Props) {
+  const { gl, scene, camera } = useThree();
   const alat = useRef<Alat | null>(null);
   const [penghalus] = useState(() => penghalusTepi(mutu));
   const [bayangan] = useState(() => new PenjagaBayangan());
   const [pengintip] = useState(() => new Pengintip());
-  const [irama] = useState(() => new Irama());
+  const [irama] = useState(() => new Irama(ketajaman.sentuh));
+  useTahanGulir(irama, ketajaman.sentuh);
 
   useEffect(() => {
     // Kanvas ini baru saja dicabut kartu grafis. Panggung menggantinya begitu kabarnya sampai.
@@ -97,8 +103,6 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
       radius: 0.72,
       levels: 7,
     });
-    // Cahaya yang menyebar itu kabur, jadi cukup dihitung di separuh ukuran layar.
-    bloom.luminancePass.resolution.scale = 0.5;
     const akhir = new EffectPass(
       camera,
       kabut,
@@ -116,7 +120,7 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
       composer.inputBuffer.texture.type = UnsignedInt101111Type;
     }
     pantulan.samakan(composer.inputBuffer);
-    alat.current = { composer, kabut, bloom, akhir };
+    alat.current = { composer, kabut, bloom, akhir, ukuran: new Vector2() };
     return () => {
       composer.dispose();
       alat.current = null;
@@ -124,27 +128,19 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
   }, [gl, scene, camera, matahari, pantulan, penghalus]);
 
   useEffect(() => {
-    if (alat.current) {
-      const { composer, bloom } = alat.current;
-      composer.setSize(size.width, size.height, false);
-      const { width, height } = bloom.luminancePass.resolution;
-      bloom.mipmapBlurPass.setSize(width, height);
-    }
-    pantulan.setSize(size.width * Math.min(dpr, 1.25), size.height * Math.min(dpr, 1.25));
-  }, [size, dpr, pantulan]);
-
-  useEffect(() => {
     const karpet = lantaiRef.current?.getObjectByName("karpet");
     if (karpet) pengintip.pasang(karpet as Mesh, camera);
   }, [pengintip, lantaiRef, camera]);
 
-  const terakit = useCahayaRuang(matahari, alat);
+  const terakit = useCahayaRuang({ matahari, pantulan, alat, ketajaman, onKencang });
 
   useFrame((s, delta) => {
     const a = alat.current;
     if (!a || !terakit.current) return;
     const lewat = irama.lewat(s, delta);
     if (lewat === 0) return;
+    ketajaman.pakai(s, irama.tenang);
+    samakanUkuran(s.gl, a, pantulan);
     s.scene.updateMatrixWorld();
     if (bayangan.berubah(s.scene)) s.gl.shadowMap.needsUpdate = true;
     pantulan.nyalakan(mutu === 2);
@@ -162,10 +158,62 @@ export function Efek({ matahari, pantulan, lantaiRef, debuRef, mutu }: Props) {
 }
 
 /**
+ * Selagi halaman digulir di toko yang diam, gambarnya ditahan, supaya seluruh kartu grafis HP dipakai untuk guliran.
+ * Waktunya ikut berhenti, jadi roti yang berayun tidak meloncat saat dilanjutkan.
+ */
+function useTahanGulir(irama: Irama, sentuh: boolean) {
+  const ambil = useThree((s) => s.get);
+  useEffect(() => {
+    if (!sentuh) return;
+    let tunda: ReturnType<typeof setTimeout> | undefined;
+    const lanjut = () => {
+      tunda = undefined;
+      // Kanvas yang seluruhnya tertutup panel dihentikan dan dijalankan lagi oleh Panggung.
+      if (!tertutup()) ambil().setFrameloop("always");
+    };
+    const tahan = () => {
+      if (!irama.tenang) return;
+      if (ambil().frameloop === "always") ambil().setFrameloop("never");
+      clearTimeout(tunda);
+      tunda = setTimeout(lanjut, 150);
+    };
+    window.addEventListener("scroll", tahan, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", tahan);
+      if (tunda) {
+        clearTimeout(tunda);
+        lanjut();
+      }
+    };
+  }, [irama, sentuh, ambil]);
+}
+
+const layar = new Vector2();
+const halaman = new Vector2();
+
+/** Menyamakan semua kanvas kerja dengan ukuran kanvas utama. Yang ukurannya sudah benar tidak dibuat ulang. */
+function samakanUkuran(gl: WebGLRenderer, { composer, bloom, ukuran }: Alat, pantulan: Pantulan) {
+  gl.getDrawingBufferSize(layar);
+  if (ukuran.equals(layar)) return;
+  ukuran.copy(layar);
+  gl.getSize(halaman);
+  const dpr = gl.getPixelRatio();
+  composer.setSize(halaman.x, halaman.y, false);
+  // Cahaya yang menyebar itu kabur, jadi cukup dihitung di separuh ukuran layar. Di layar yang lebih tajam ukurannya
+  // tetap, supaya lebar sebarannya tidak berubah bersama ketajaman.
+  const { resolution } = bloom.luminancePass;
+  resolution.scale = Math.min(0.5, 0.75 / dpr);
+  bloom.mipmapBlurPass.setSize(resolution.width, resolution.height);
+  pantulan.setSize(halaman.x * Math.min(dpr, 1.25), halaman.y * Math.min(dpr, 1.25));
+}
+
+type PropsCahaya = Pick<Props, "matahari" | "pantulan" | "ketajaman" | "onKencang"> & { alat: RefObject<Alat | null> };
+
+/**
  * Menyiapkan cahaya, shader, dan bahan sebelum toko pertama kali tampil.
  * Ref yang dikembalikan menjadi true setelah semuanya siap. Sebelum itu Efek belum boleh menggambar.
  */
-function useCahayaRuang(matahari: Matahari, alat: RefObject<Alat | null>): RefObject<boolean> {
+function useCahayaRuang({ matahari, pantulan, alat, ketajaman, onKencang }: PropsCahaya): RefObject<boolean> {
   const { gl, scene, camera } = useThree();
   const terakit = useRef(false);
 
@@ -212,6 +260,17 @@ function useCahayaRuang(matahari: Matahari, alat: RefObject<Alat | null>): RefOb
         scene.environment = ruang.ambil(scene);
       }
       ruang.rapikan();
+
+      if (ketajaman.sentuh) {
+        // HP menimbang dirinya sendiri di balik foto, di tempat yang akan tampil dan di ketajaman tertinggi.
+        samakanUkuran(gl, alat.current, pantulan);
+        const lama = await timbang(gl, () => {
+          kabut.siapkan(0, PENGATURAN[1].langkah);
+          composer.render(0);
+        });
+        if (batal) return;
+        if (ketajaman.timbang(lama)) onKencang();
+      }
       terakit.current = true;
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -231,7 +290,7 @@ function useCahayaRuang(matahari: Matahari, alat: RefObject<Alat | null>): RefOb
       matahari.buang();
       if (useAdegan.getState().status === "siap") useAdegan.setState({ status: "memuat" });
     };
-  }, [gl, scene, camera, matahari, alat]);
+  }, [gl, scene, camera, matahari, pantulan, alat, ketajaman, onKencang]);
 
   return terakit;
 }

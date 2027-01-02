@@ -8,13 +8,14 @@ import { PenyediaBahan } from "./bahan";
 import { namaRoti, slugRoti } from "./berkas";
 import "./cahaya";
 import { Debu } from "./debu";
-import { Efek, ketajaman, PENGATURAN, type Mutu } from "./efek";
+import { Efek, PENGATURAN, type Mutu } from "./efek";
 import { Etalase } from "./etalase";
 import { Kamera } from "./kamera";
 import { Kanvas } from "./kanvas";
 import { Kasir } from "./kasir";
 import { useAdegan } from "./keadaan";
 import { Keranjang } from "./keranjang";
+import { Ketajaman } from "./ketajaman";
 import { Matahari } from "./matahari";
 import { Meja } from "./meja";
 import { Pantulan } from "./pantulan";
@@ -58,9 +59,12 @@ function SetelahMuat({ onMuat, ...isi }: Omit<PropsIsi, "aset"> & Pick<PropsDuni
   return hasil && <Isi aset={hasil.aset} {...isi} />;
 }
 
-type PropsIsi = { aset: Aset; mutu: Mutu } & Pick<PropsDunia, "harga" | "pilihan">;
+type PropsIsi = { aset: Aset; mutu: Mutu; ketajaman: Ketajaman; onKencang: () => void } & Pick<
+  PropsDunia,
+  "harga" | "pilihan"
+>;
 
-function Isi({ aset, mutu, harga, pilihan }: PropsIsi) {
+function Isi({ aset, mutu, ketajaman, onKencang, harga, pilihan }: PropsIsi) {
   const matahari = useMemo(() => new Matahari(), []);
   const pantulan = useMemo(() => new Pantulan(), []);
   const lantai = useRef<Group>(null);
@@ -116,7 +120,15 @@ function Isi({ aset, mutu, harga, pilihan }: PropsIsi) {
       <Keranjang aset={aset} />
       <Debu matahari={matahari} jumlah={atur.debu} debuRef={debu} />
       <Penunjuk />
-      <Efek matahari={matahari} pantulan={pantulan} lantaiRef={lantai} debuRef={debu} mutu={mutu} />
+      <Efek
+        matahari={matahari}
+        pantulan={pantulan}
+        lantaiRef={lantai}
+        debuRef={debu}
+        mutu={mutu}
+        ketajaman={ketajaman}
+        onKencang={onKencang}
+      />
     </PenyediaBahan>
   );
 }
@@ -125,9 +137,8 @@ function Isi({ aset, mutu, harga, pilihan }: PropsIsi) {
  * Safari tidak pernah melaporkan memori, dan di iPhone ia selalu menyebut 4 inti atau kurang, sebaru apa pun HP-nya.
  * Angka itu diabaikan. Kalau perangkatnya ternyata lambat, PantauLaju yang menurunkan mutunya.
  */
-function mutuAwal(): Mutu {
+function mutuAwal(sentuh: boolean): Mutu {
   const nav = navigator as Navigator & { deviceMemory?: number };
-  const sentuh = matchMedia("(pointer: coarse)").matches;
   const tersamar = sentuh && nav.deviceMemory === undefined;
   if (!tersamar && ((nav.hardwareConcurrency ?? 4) <= 4 || (nav.deviceMemory ?? 8) <= 3)) return 0;
   return sentuh ? 1 : 2;
@@ -138,7 +149,7 @@ function mutuAwal(): Mutu {
  * Mode hemat daya di HP dan laptop membatasi layar ke 30 gambar per detik. Itu bukan tanda perangkat lambat, jadi
  * laju layarnya diukur dulu selagi memuat, waktu belum ada adegan yang digambar.
  */
-function PantauLaju({ mutu, onTurun }: { mutu: Mutu; onTurun: () => void }) {
+function PantauLaju({ mutu, ketajaman, onTurun }: { mutu: Mutu; ketajaman: Ketajaman; onTurun: () => void }) {
   const siap = useAdegan((s) => s.status === "siap");
   const dalam = useThree((s) => s.internal);
   /** Jarak antargambar terpendek, dalam milidetik. */
@@ -158,7 +169,7 @@ function PantauLaju({ mutu, onTurun }: { mutu: Mutu; onTurun: () => void }) {
   }, [siap]);
 
   useEffect(() => {
-    if (!siap || mutu === 0) return;
+    if (!siap || ketajaman.mentok(mutu)) return;
     const batas = (2 / 3) * Math.min(60, 1000 / jeda.current);
     let [jumlah, awal, id, lambat] = [0, performance.now(), 0, 0];
     const hitung = () => {
@@ -170,7 +181,8 @@ function PantauLaju({ mutu, onTurun }: { mutu: Mutu; onTurun: () => void }) {
         if (dalam.active && lama < 1600) lambat = (jumlah * 1000) / lama < batas ? lambat + 1 : 0;
         if (lambat >= 2) {
           onTurun();
-          return;
+          if (ketajaman.mentok(mutu)) return;
+          lambat = 0;
         }
         [jumlah, awal] = [0, kini];
       }
@@ -178,7 +190,7 @@ function PantauLaju({ mutu, onTurun }: { mutu: Mutu; onTurun: () => void }) {
     };
     id = requestAnimationFrame(hitung);
     return () => cancelAnimationFrame(id);
-  }, [siap, mutu, onTurun, dalam]);
+  }, [siap, mutu, ketajaman, onTurun, dalam]);
   return null;
 }
 
@@ -192,21 +204,34 @@ function JagaKonteks({ onHilang }: Pick<PropsDunia, "onHilang">) {
 }
 
 export default function Dunia({ terlihat, harga, pilihan, onMuat, onHilang }: PropsDunia) {
-  const [awal] = useState<Mutu>(mutuAwal);
-  const [mutu, setMutu] = useState(awal);
-  const turun = useCallback(() => setMutu((m) => Math.max(0, m - 1) as Mutu), []);
+  const [sentuh] = useState(() => matchMedia("(pointer: coarse)").matches);
+  const [mutu, setMutu] = useState<Mutu>(() => mutuAwal(sentuh));
+  const [ketajaman] = useState(() => new Ketajaman(mutu, sentuh));
+  const turun = useCallback(() => {
+    const baru = Math.max(0, mutu - 1) as Mutu;
+    ketajaman.turun(baru);
+    setMutu(baru);
+  }, [mutu, ketajaman]);
+  const naik = useCallback(() => setMutu(2), []);
 
   return (
     <Kanvas
       flat
       shadows="percentage"
-      dpr={[1, ketajaman(mutu, awal)]}
+      dpr={ketajaman.rentang}
       frameloop={terlihat ? "always" : "never"}
       camera={{ fov: 37, near: 0.08, far: 30, position: [0.15, 1.5, 9.5] }}
       gl={{ antialias: false, alpha: false, stencil: false, depth: false, powerPreference: "high-performance" }}
     >
-      <SetelahMuat mutu={mutu} harga={harga} pilihan={pilihan} onMuat={onMuat} />
-      <PantauLaju mutu={mutu} onTurun={turun} />
+      <SetelahMuat
+        mutu={mutu}
+        ketajaman={ketajaman}
+        onKencang={naik}
+        harga={harga}
+        pilihan={pilihan}
+        onMuat={onMuat}
+      />
+      <PantauLaju mutu={mutu} ketajaman={ketajaman} onTurun={turun} />
       <JagaKonteks onHilang={onHilang} />
     </Kanvas>
   );

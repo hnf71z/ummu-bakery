@@ -137,11 +137,13 @@ Gerak selalu menyala dan tidak punya tombol penghenti. Ini keputusan pemilik tok
 
 | Mutu | Ketajaman | Penghalus tepi | Peta bayangan | Pantulan lantai |
 | --- | --- | --- | --- | --- |
-| 0, hemat | 1 | tidak ada | 1024 | tidak ada |
-| 1, sedang | sampai 1,5 | 2 | 1024 | tidak ada |
-| 2, penuh | sampai 1,5 | 4, atau 2 di layar yang rapat | 2048 | ada |
+| 0, hemat | laptop 0,85, HP ditimbang | tidak ada | 1024 | tidak ada |
+| 1, sedang | laptop 1,2, HP ditimbang | 2 | 1024 | tidak ada |
+| 2, penuh | laptop 1,5, HP ditimbang | 4, atau 2 di layar yang rapat | 2048 | ada |
 
-- Ketajaman adalah jumlah titik kanvas per titik layar. Laptop yang mutunya turun memakai 1,2 lalu 0,85, karena layarnya jauh lebih besar daripada layar HP. Penghalus tepinya tetap seperti semula.
+- Ketajaman adalah jumlah titik kanvas per titik halaman, diatur di `ketajaman.ts`. Di laptop hanya mengikuti mutu, dan penghalus tepinya tetap seperti semula.
+- HP menimbang dirinya sendiri sebelum toko tampil: tempat yang akan terlihat digambar beberapa kali di balik foto, di ketajaman tertinggi. HP yang kencang memakai 2,5 dan naik ke mutu penuh. HP yang lebih lambat memakai dua angka: setajam yang masih lancar selagi kamera bergerak, dan lebih tajam begitu tokonya diam. Setelah ditimbang angkanya tidak pernah di bawah 1,5, atau 1 di mutu 0.
+- HP yang kemudian tersendat ketajamannya dikurangi seperempat tiap kali, paling rendah 1.
 - HP dan tablet mulai dari mutu 1, laptop dan komputer dari mutu 2. Perangkat yang melaporkan 4 inti atau kurang, atau memori 3 GB atau kurang, mulai dari mutu 0. iPhone dan iPad tidak dihitung, karena angkanya disamarkan oleh Safari.
 - Mutunya turun satu tingkat kalau laju gambar di bawah dua pertiga laju layar selama dua detik. Mode hemat daya yang membatasi layar ke 30 gambar per detik tidak dianggap lambat.
 - Berkas model dan tekstur yang gagal diunduh dicoba tiga kali. Kalau tetap gagal, halaman memakai foto. Model rinci tidak wajib, jadi tanpa berkasnya roti memakai model ringan.
@@ -168,6 +170,8 @@ Aturan supaya toko tetap ringan selama dibuka:
 - Pantulan lantai hanya digambar kalau karpetnya terlihat. `pengintip.ts` menanyakannya ke kartu grafis.
 - Lampu yang cahayanya tidak sampai ke sebuah titik tidak dihitung di titik itu. `cahaya.ts` mengubah potongan shader three.js untuk ini, jadi periksa lagi setiap kali three.js diperbarui.
 - Empat detik setelah semuanya diam, toko cukup digambar 30 kali per detik. Begitu kamera bergerak atau ada yang ditekan, lajunya kembali penuh. Pengaturnya ada di `irama.ts`.
+- Di HP yang layarnya 120 kali per detik, toko digambar paling sering 60 kali per detik.
+- Selagi halaman digulir di toko yang diam, HP berhenti menggambar toko, supaya gulirannya mulus.
 - Kanvas utama memakai warna 11 bit tanpa kanal alfa, separuh memori jenis yang biasa. Jenisnya dipasang di `efek.tsx` setelah semua `addPass`. Kalau dipasang sebelum itu, bloom-nya rusak.
 - Kabut dan berkas cahaya ditelusuri di separuh ukuran layar, lalu dibesarkan dengan memperhatikan tepi benda. Ini bagian termahal di layar besar. Bloom juga dimulai dari separuh ukuran layar.
 - Benda yang menutupi digambar lebih dulu, ruangan digambar paling akhir. Urutannya ada di `URUTAN`, di `tata.ts`. Tanpa itu, satu piksel di halaman roti diwarnai 1,7 kali, sekarang 1,1 kali.

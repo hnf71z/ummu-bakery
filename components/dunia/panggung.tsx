@@ -16,7 +16,7 @@ import {
 import { punyaModel, slugModel } from "@/lib/model";
 import { pesanAwal } from "./berkas";
 import type { PropsDunia } from "./dunia";
-import { laju, useAdegan, type SlugModel } from "./keadaan";
+import { laju, tertutup, useAdegan, type SlugModel } from "./keadaan";
 import { pasangSuara } from "./lagu";
 import type { Stasiun } from "./tata";
 
@@ -84,7 +84,6 @@ function usePointer() {
   }, []);
 }
 
-/** Di layar tegak, panel yang digulir ke atas bisa menutup seluruh adegan. Saat itu kanvas berhenti menggambar. */
 const ikutiGulir = (ubah: () => void) => {
   window.addEventListener("scroll", ubah, { passive: true });
   window.addEventListener("resize", ubah);
@@ -93,7 +92,6 @@ const ikutiGulir = (ubah: () => void) => {
     window.removeEventListener("resize", ubah);
   };
 };
-const tertutup = () => innerWidth < innerHeight * 0.95 && scrollY > innerHeight * 0.9;
 
 type Props = { harga: Record<string, number> };
 
